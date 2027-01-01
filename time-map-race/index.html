@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>時間世界地図 競争版</title>
+<meta name="claude:search" content="出発地と目的地を選び、マッハ1.7の超音速機とスペースプレーンを地球儀の上で競争させるページ。所要時間・エネルギー・燃料代を比べ、距離の地図と時間の地図を切り替え、稚内から枕崎まで、リニアと在来線を乗り継ぐ国内の時間地図もある。別名: 等時線マップ、時間距離地図、移動時間シミュレーター。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* 構成: 空色の帯に地球儀のレース → 白地に大きな円形地図 → 距離別グラフ → 都市一覧 → 国内リニア → 前提 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1526);--ink:light-dark(#0f1a33,#eaf0ff);--sub:light-dark(#4c5a75,#a9b6d3);--line:light-dark(#cfd8ea,#2c3a5c);
+--sky:light-dark(#8fcdf5,#142a5a);--sea:light-dark(#2059c9,#26509f);--land:light-dark(#ffffff,#dbe6ff);--disc:light-dark(#e9f1fc,#14213e);
+--sst:light-dark(#d92b16,#ff7a62);--sp:light-dark(#0f1a33,#ffffff);--on:light-dark(#ffffff,#0d1526);--panel:light-dark(#ffffff,#0d1526);
+--t0:light-dark(#123a9c,#5f8bff);--t1:light-dark(#2f7fd6,#54b0f2);--t2:light-dark(#4fb0bd,#62cbd2);--t3:light-dark(#9cc46a,#b3d98a);--t4:light-dark(#ecbb35,#f4cf5e);--t5:light-dark(#e87b2c,#f39a4f);--t6:light-dark(#b82a1c,#ff6f5c);
+--num:"B612","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(16px,calc(50vw - 600px))}
+h1,h2{font-weight:900;line-height:1.2;margin:0;text-wrap:balance;word-break:auto-phrase}h1{font-size:clamp(28px,4.4vw,46px)}h2{font-size:clamp(24px,3vw,34px)}h3{font-size:17px;margin:0 0 6px}
+p{margin:0;max-width:44em}.sub{color:var(--sub)}b,strong{font-weight:700}.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+select,.btn{min-height:44px;border:1.5px solid var(--ink);background:var(--panel);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn.go{background:var(--ink);color:var(--bg);font-weight:700}
+.seg{display:flex;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden;width:fit-content;max-width:100%;background:var(--panel)}
+.seg button{border:0;background:none;min-height:44px;padding:6px 14px;cursor:pointer;flex:1 0 auto}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--sst);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.race{background:var(--sky);padding-bottom:0;position:relative}
+.top{display:grid;gap:16px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) auto;gap:10px;align-items:end}
+.pick label{font-size:14px;font-weight:700;display:grid;gap:2px}.pick select{width:100%;font-weight:700}
+#globe{display:block;width:calc(100% + 32px);margin-inline:-16px;height:clamp(340px,50vw,540px);touch-action:pan-y;cursor:grab}
+#globe:active{cursor:grabbing}
+.clock{position:absolute;pointer-events:none;font-size:15px;line-height:1.35}.clock b{display:block;font-size:clamp(26px,4vw,40px)}
+.stage{position:relative}.clock{left:0;top:14px;background:var(--panel);padding:6px 12px;border-radius:6px}
+.hint{background:var(--sky);padding:4px 8px;position:absolute;right:0;top:14px;font-size:13px;text-align:right}
+@media(max-width:600px){.pick{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}.pick .go{grid-column:1/-1}.hint{display:none}select{padding-inline:8px}}
+</style>
+<section class="band race">
+  <div class="top">
+    <div><h1 id="head">東京からロンドンへ</h1><p id="lead"></p></div>
+    <div class="pick">
+      <label for="from">出発地<select id="from"></select></label>
+      <button class="btn" id="swap" aria-label="出発地と目的地を入れ替える" style="padding:0">⇄</button>
+      <label for="to">目的地<select id="to"></select></label>
+      <button class="btn go" id="play">レース開始</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="globe" role="img" aria-label="地球儀の上を飛ぶ超音速機とスペースプレーン"></canvas>
+    <div class="clock">出発から<b class="num" id="clock">0時間00分</b></div>
+    <div class="hint">ドラッグで地球儀を回せます<br>スペースプレーンの高度は誇張</div>
+  </div>
+</section>
+
+<style>
+.lanes{padding-block:22px 30px;background:var(--bg)}
+.lane{display:grid;grid-template-columns:150px minmax(0,1fr) 108px;gap:12px;align-items:center;margin-bottom:10px}
+.lane strong{line-height:1.25}.lane small{display:block;font-weight:400;font-size:13px;color:var(--sub);min-height:1.4em}
+.track{position:relative;height:40px;background:var(--disc)}
+.ph{position:absolute;inset-block:0;display:grid;place-items:center;font-size:13px;overflow:hidden;white-space:nowrap}
+.ph.fly{background:var(--c);color:var(--on)}.ph.gr{background:color-mix(in srgb,var(--c) 22%,var(--bg))}.ph.st{background:repeating-linear-gradient(135deg,var(--c) 0 3px,var(--bg) 3px 8px)}
+.head{position:absolute;inset-block:-5px;width:3px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1.5px var(--bg)}
+.tot{font-weight:700;font-size:18px;text-align:right;white-space:nowrap}
+.scrub{margin-left:162px;margin-right:120px}
+.key{font-size:14px;color:var(--sub);margin-top:2px}
+@media(max-width:700px){.lane{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.lane .track{grid-column:1/-1;grid-row:2}.scrub{margin-inline:0}}
+.bouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:26px}
+.bout h3{display:flex;justify-content:space-between;gap:8px;border-top:3px solid var(--ink);padding-top:8px}
+.bout h3 span{font-weight:700}
+.vs{display:grid;gap:8px}.vs div{display:grid;gap:2px}.vs .v{display:flex;justify-content:space-between;font-size:14px;align-items:baseline}.vs .v b{font-size:20px}
+.vs i{display:block;height:12px;background:var(--c)}
+.bout p{font-size:14px;margin-top:8px}
+@media(max-width:760px){.bouts{grid-template-columns:minmax(0,1fr)}}
+.tune{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:28px;background:var(--disc);padding:18px}
+.tune label,.tune .lb{font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.tune p{font-size:14px;line-height:1.5}
+.tune .seg{width:100%}.tune .seg button{padding-inline:6px;font-size:15px}
+@media(max-width:760px){.tune{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band lanes">
+  <div class="lane" style="--c:var(--sst)"><strong style="color:var(--sst)">超音速機<small id="nowA"></small></strong><div class="track" id="laneA"></div><div class="tot num" id="totA"></div></div>
+  <div class="lane" style="--c:var(--sp)"><strong>スペースプレーン<small id="nowB"></small></strong><div class="track" id="laneB"></div><div class="tot num" id="totB"></div></div>
+  <div class="scrub"><input type="range" id="time" min="0" max="1000" value="300" aria-label="レースの時刻を動かす"></div>
+  <p class="key">濃い色は飛行中、薄い色は地上での移動・搭乗・降機、縞は給油です。</p>
+  <div class="bouts" id="bouts"></div>
+  <div class="tune">
+    <div><label for="ground">宇宙港での手間（出発と到着の合計）<span class="num" id="groundV"></span></label><input type="range" id="ground" min="1" max="10" step="0.5" value="2"><p class="sub">洋上の発着場までの移動、搭乗準備、降機後の移動。</p></div>
+    <div><label for="pax">スペースプレーンの乗客数<span class="num" id="paxV"></span></label><input type="range" id="pax" min="100" max="1000" step="50" value="500"><p class="sub">1便の燃料はほぼ固定なので、人数で1人分が決まります。</p></div>
+    <div><div class="lb" style="margin-bottom:8px">超音速機の燃費</div><div class="seg" id="eff" role="group" aria-label="超音速機の燃費"><button data-v="6.8" aria-pressed="true">第三者推計</button><button data-v="2.7" aria-pressed="false">メーカー寄り</button></div><p class="sub" style="margin-top:6px" id="effN"></p></div>
+  </div>
+</section>
+
+<style>
+.maps{border-top:1px solid var(--line)}
+.mapg{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:clamp(20px,3vw,48px);align-items:start;margin-top:18px}
+#mapbox{position:relative}#map{display:block;width:100%;aspect-ratio:1;cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;padding:8px 11px;border-radius:4px;white-space:nowrap;visibility:hidden}
+.ctl{display:grid;gap:20px}.ctl .lb{font-weight:700;margin-bottom:6px}
+.ramp{display:grid;grid-template-columns:repeat(7,1fr);font-size:13px}.ramp i{display:block;height:14px}.ramp span{white-space:nowrap}
+.fit{display:flex;flex-wrap:wrap;gap:8px}.fit .btn{font-size:14px;padding-inline:10px}
+@media(max-width:900px){.mapg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band maps">
+  <h2 id="mapH">東京を中心にした時間世界地図</h2>
+  <p class="sub" id="mapN" style="margin-top:8px"></p>
+  <div class="mapg">
+    <div id="mapbox"><canvas id="map" role="img" aria-label="出発地を中心にした世界地図"></canvas><div id="tip"></div></div>
+    <div class="ctl">
+      <div><div class="lb">中心からの長さ</div><div class="seg" id="view" role="group" aria-label="地図の種類"><button data-v="dist" aria-pressed="true">距離</button><button data-v="time" aria-pressed="false">所要時間</button></div></div>
+      <div><div class="lb">乗る便</div><div class="seg" id="mode" role="group" aria-label="乗る便"><button data-v="mix" aria-pressed="true">距離で使い分け</button><button data-v="sst" aria-pressed="false">超音速機だけ</button><button data-v="sp" aria-pressed="false">スペースプレーンだけ</button></div></div>
+      <div id="borderBox"><label class="lb" for="border" style="display:flex;justify-content:space-between">スペースプレーンに替える距離<span class="num" id="borderV"></span></label><input type="range" id="border" min="1000" max="20000" step="100" value="15000"><div class="fit" id="fit"></div></div>
+      <div><div class="lb">時間の数え方</div><div class="seg" id="basis" role="group" aria-label="時間の数え方"><button data-v="door" aria-pressed="true">ドアからドア</button><button data-v="ride" aria-pressed="false">飛行と給油だけ</button></div></div>
+      <div><div class="lb">所要時間</div><div class="ramp num" id="ramp"></div></div>
+      <p class="sub" style="font-size:15px">都市や陸地をクリックすると、上のレースの目的地になります。</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.dist{background:var(--sky)}.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,4vw,56px);margin-top:20px}
+.two svg{display:block;width:100%;height:300px;overflow:visible}.two text{font:13px var(--num);fill:var(--ink)}
+.two p{font-size:15px;margin-top:8px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band dist">
+  <h2>時間はスペースプレーン、エネルギーは距離しだい</h2>
+  <div class="two">
+    <div><h3>ドアからドアの所要時間</h3><svg id="cT" role="img" aria-label="距離と所要時間のグラフ"></svg><p id="cTn"></p></div>
+    <div><h3>1人あたりのエネルギー</h3><svg id="cE" role="img" aria-label="距離と1人あたりエネルギーのグラフ"></svg><p id="cEn"></p></div>
+  </div>
+</section>
+
+<style>
+.cities table{border-collapse:collapse;width:100%;margin-top:14px}.cities th,.cities td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+.cities th:first-child,.cities td:first-child{text-align:left;padding-left:0}.cities th{font-size:14px;color:var(--sub);font-weight:500;vertical-align:bottom}
+.cities td button{border:0;background:none;padding:2px 0;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.cities td small{color:var(--sub);font-size:13px;display:block}.cities tbody tr{cursor:pointer}.cities tr.on{background:var(--disc)}.win{font-weight:700}
+@media(max-width:600px){.cities table{font-size:14px}.cities th,.cities td{padding-inline:4px}}
+</style>
+<section class="band cities">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end"><h2 id="tabH">東京からの都市別比較</h2>
+  <label for="sort" style="font-size:14px">並び順 <select id="sort"><option value="d">近い順</option><option value="g">時間差が大きい順</option><option value="a">超音速機が早い順</option></select></label></div>
+  <table><thead><tr><th>目的地</th><th>超音速機</th><th>スペース<wbr>プレーン</th><th>時間差</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+
+<style>
+.jp{background:var(--disc);--rail:light-dark(#c4560a,#f5a35a)}
+.jpt{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;margin-top:18px}.jpt .lb{font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;gap:12px}
+.jpg{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:18px;align-items:start}
+#jpbox{position:relative}#jp{display:block;width:100%;aspect-ratio:1/1.06;cursor:pointer}
+#jptip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:6px 10px;border-radius:4px;white-space:nowrap;visibility:hidden}
+.trip{border-top:3px solid var(--ink);padding:8px 0 16px}.trip h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:0 0 6px}.trip h3 b{font-size:24px;white-space:nowrap}
+.tb{display:flex;height:22px}.tb i{display:block}.tb .g{background:color-mix(in srgb,var(--ink) 22%,var(--bg))}.tb .m{background:var(--sea)}.tb .r{background:var(--rail)}.tb .w{background:repeating-linear-gradient(135deg,var(--ink) 0 2px,var(--bg) 2px 6px)}
+.trip ol{list-style:none;margin:8px 0 0;padding:0;font-size:15px}.trip li{display:flex;justify-content:space-between;gap:12px}.trip li .num{white-space:nowrap;flex:none}
+.regs{margin-top:26px}#stn{columns:2;column-gap:clamp(20px,3vw,44px);margin-top:14px}
+.st{display:grid;grid-template-columns:7em minmax(0,1fr) 6.4em;gap:10px;align-items:center;font-size:15px;min-height:34px;break-inside:avoid;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer}.st .tb{height:14px}.st span:last-child{text-align:right}.st.on{font-weight:900}
+.jk{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:8px}.jk i.bd{height:0;border-top:3px solid light-dark(#b8106e,#ff77c8);vertical-align:middle}.cmp{display:flex;flex-direction:column;font-size:15px;margin:8px 0 0}.st em{font-style:normal;color:light-dark(#b8106e,#ff77c8);margin-left:4px}.jk i{display:inline-block;width:22px;height:12px;margin-right:6px}
+@media(max-width:760px){.jpg{grid-template-columns:minmax(0,1fr)}#stn{columns:1}}
+.pre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:18px}.pre ul{margin:0;padding-left:1.2em;font-size:15px}.pre a{color:inherit}
+@media(max-width:760px){.pre{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band jp">
+  <h2 id="jpH">リニアと在来線で行く、国内の時間地図</h2>
+  <p class="sub" id="jpN" style="margin-top:8px"></p>
+  <div class="jpt">
+    <div><div class="lb">東京からの長さ</div><div class="seg" id="jpv" role="group" aria-label="国内地図の種類"><button data-v="geo" aria-pressed="true">実際の地図</button><button data-v="time" aria-pressed="false">所要時間</button></div></div>
+    <div style="flex:0 1 300px"><label class="lb" for="jw">乗り換え1回の時間<span class="num" id="jwV"></span></label><input type="range" id="jw" min="5" max="120" step="5" value="15"></div>
+    <div><div class="lb">飛行機との境界線</div><div class="seg" id="jb" role="group" aria-label="飛行機との境界線"><button data-v="on" aria-pressed="true">表示</button><button data-v="off" aria-pressed="false">隠す</button></div></div>
+    <div style="flex:0 1 300px"><label class="lb" for="jx">東京で飛行機に乗るまで<span class="num" id="jxV"></span></label><input type="range" id="jx" min="40" max="150" step="5" value="75"></div>
+  </div>
+  <p class="sub" id="jbS" style="margin-top:12px"></p>
+  <div class="jk"><span><i class="bd" style="border-top:3px dashed var(--ink)"></i>今の鉄道と飛行機の境界</span><span><i class="bd"></i>リニア時代の鉄道と飛行機の境界</span><span>おおむね線より東京から遠い側は飛行機が速い　✈はリニア時代も飛行機が速い駅</span></div>
+  <div class="jpg">
+    <div><div id="jpbox"><canvas id="jp" role="img" aria-label="東京から国内各地への所要時間の地図"></canvas><div id="jptip"></div></div>
+      <div class="ramp num" id="jpramp" style="margin-top:8px"></div>
+      <div class="jk"><span><i style="background:var(--sea);height:6px;vertical-align:middle"></i>リニア</span><span><i style="background:var(--rail);height:4px;vertical-align:middle"></i>在来線</span><span><i style="background:var(--line)"></i>鉄道でつながらない島</span></div></div>
+    <div id="trips"></div>
+  </div>
+  <div class="regs"><div class="seg" id="jr" role="group" aria-label="地方"></div><div id="stn"></div></div>
+</section>
+<section class="band">
+  <h2>計算の前提</h2>
+  <div class="pre">
+    <div><h3 style="color:var(--sst)">超音速機</h3><ul><li>マッハ1.7、巡航1,800km/h。飛ぶ距離は最短経路の1.05倍</li><li>1回に飛べるのは7,500kmまで。<a href="https://en.wikipedia.org/wiki/Boom_Overture">Boom Overture</a>の設計航続距離は約7,870km</li><li>遠い都市へは、地図上の実在の都市で給油（1回1時間）。いちばん早く着く経由地を自動で選択</li><li>離着陸で1区間30分、空港での手間が前後あわせて1時間30分</li><li>燃費は<a href="https://theicct.org/aviation-us-supersoynic-jul22/">ICCTとMITの推計</a>（1席1kmでCO₂約500g）から6.8MJ。「メーカー寄り」は2.7MJ</li></ul></div>
+    <div><h3>スペースプレーン</h3><ul><li>Starship級の2段式。平均25,000km/h、打上げと着陸で36分</li><li>推進剤は<a href="https://scanalyst.fourmilab.ch/t/fuel-costs-of-point-to-point-starship-travel/875">1便約4,600t</a>。メタンの熱量と液体酸素の製造電力で約54TJ</li><li>距離によらず同じ燃料を積むと仮定</li><li>旅客を乗せた地点間飛行の実績はまだなく、乗客数は想定</li></ul></div>
+    <div><h3>燃料代とその他</h3><ul><li>超音速機は持続可能な航空燃料（SAF）。<a href="https://aircargoweek.com/airlines-face-saf-premium-procurement-scrutiny/">2026年1〜10月の平均</a>1t＝2,712ドル</li><li>スペースプレーンは推進剤1便約98万ドルという試算</li><li>機体の製造費、整備費、宇宙港の建設費は含まない。運賃の比較ではない</li><li>どの国の上空も通れて、陸の上でも超音速で飛べると仮定</li></ul></div>
+    <div><h3>国内のリニアと在来線</h3><ul><li>リニアは停車を含む平均420km/h。路線の距離は想定値。静岡と浜松は東海道新幹線の線路をリニア化したと仮定</li><li>東京駅までの移動などに30分、リニアと在来線の乗り換えに1回15分（変更可）</li><li>在来線は今のダイヤのまま。山形・秋田新幹線の在来線区間も今のまま</li></ul></div>
+    <div><h3>在来線の所要時間</h3><ul><li><a href="https://jr-group.jp/souya-stop/">稚内</a>、<a href="https://ekitan.com/transit/first/sf-7886/st-8079">枕崎</a>、<a href="https://jr-group.jp/ozora-stop/">釧路</a>、<a href="https://jr-group.jp/okhotsk-stop/">網走</a>、<a href="https://jr-group.jp/komachi-stop/">秋田</a>、<a href="https://jr-group.jp/hida-timetable/">高山</a>、<a href="https://jr-group.jp/yakumo-stop/">出雲市</a>、<a href="https://jr-group.jp/shiokaze-stop/">松山</a>、<a href="https://jr-group.jp/nanpu-stop/">高知</a>、<a href="https://jr-group.jp/sonic-stop/">大分</a>などは2026年の時刻情報で確認</li><li>「約」の付いた駅は、ふだんの所要時間からの概算。未確認</li><li>枕崎は1日の本数が少なく、待ち時間が長くなりやすい</li></ul></div>
+    <div><h3>国内地図の塗り分け</h3><ul><li>駅から離れた場所は、最寄りの駅や線路から直線で時速40kmとして計算</li><li>線路の途中は、所要時間を距離で割り振り</li><li>鉄道でつながらない島は対象外</li></ul></div>
+    <div><h3>飛行機との比較</h3><ul><li>羽田からの直行便だけ。空港へ向かって搭乗するまで75分（変更可）、到着後に20分</li><li>飛行時間は出発から到着までの概算。欠航、本数、待ち時間、運賃は考えていない</li><li>空港から先は直線で時速40km。一部の駅は列車やバスの概算時間</li><li>今の新幹線の所要時間は速い列車の概算。帯広と釧路は時刻表の乗り継ぎ例</li></ul></div>
+  </div>
+</section>
+
+<script src="geo.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),D=Math.PI/180,RE=6371;
+// 名前,緯度,経度,地域
+const CITY=`東京,35.68,139.77,アジア|ソウル,37.57,126.98,アジア|北京,39.90,116.40,アジア|上海,31.23,121.47,アジア|台北,25.03,121.56,アジア|香港,22.32,114.17,アジア|マニラ,14.60,120.98,アジア|ハノイ,21.03,105.85,アジア|バンコク,13.75,100.52,アジア|シンガポール,1.35,103.82,アジア|ジャカルタ,-6.21,106.85,アジア|コロンボ,6.93,79.86,アジア|デリー,28.61,77.21,アジア|ムンバイ,19.08,72.88,アジア|アルマトイ,43.24,76.89,アジア|ノボシビルスク,55.01,82.93,アジア
+ドバイ,25.20,55.27,中東・アフリカ|イスタンブール,41.01,28.98,中東・アフリカ|カイロ,30.04,31.24,中東・アフリカ|ナイロビ,-1.29,36.82,中東・アフリカ|ヨハネスブルク,-26.20,28.05,中東・アフリカ|ケープタウン,-33.92,18.42,中東・アフリカ|ラゴス,6.52,3.38,中東・アフリカ|ダカール,14.72,-17.47,中東・アフリカ|モーリシャス,-20.16,57.50,中東・アフリカ
+ロンドン,51.51,-0.13,ヨーロッパ|パリ,48.86,2.35,ヨーロッパ|フランクフルト,50.11,8.68,ヨーロッパ|ローマ,41.90,12.50,ヨーロッパ|マドリード,40.42,-3.70,ヨーロッパ|ヘルシンキ,60.17,24.94,ヨーロッパ|モスクワ,55.75,37.62,ヨーロッパ|レイキャビク,64.15,-21.94,ヨーロッパ
+ニューヨーク,40.71,-74.00,北米・中米|シカゴ,41.88,-87.63,北米・中米|ロサンゼルス,34.05,-118.24,北米・中米|サンフランシスコ,37.77,-122.42,北米・中米|バンクーバー,49.28,-123.12,北米・中米|アンカレッジ,61.22,-149.90,北米・中米|マイアミ,25.76,-80.19,北米・中米|メキシコシティ,19.43,-99.13,北米・中米
+サンパウロ,-23.55,-46.63,南米|ブエノスアイレス,-34.60,-58.38,南米|リマ,-12.05,-77.04,南米|サンティアゴ,-33.45,-70.67,南米|ボゴタ,4.71,-74.07,南米
+シドニー,-33.87,151.21,オセアニア・太平洋|パース,-31.95,115.86,オセアニア・太平洋|オークランド,-36.85,174.76,オセアニア・太平洋|ホノルル,21.31,-157.86,オセアニア・太平洋|グアム,13.44,144.79,オセアニア・太平洋|ナンディ,-17.76,177.44,オセアニア・太平洋|タヒチ,-17.55,-149.61,オセアニア・太平洋`
+ .split(/[|\n]/).map(s=>{const[n,a,o,r]=s.split(',');return mk(n,+a,+o,r)});
+function mk(n,lat,lon,r){const c=Math.cos(lat*D);return{n,lat,lon,r,v:[c*Math.cos(lon*D),c*Math.sin(lon*D),Math.sin(lat*D)]}}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+ norm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},mix=(a,b,s,t)=>a.map((x,i)=>x*s+b[i]*t),km=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b))))*RE;
+const slerp=(a,b,f)=>{const w=Math.acos(Math.max(-1,Math.min(1,dot(a,b))));if(w<1e-6)return a;const s=Math.sin(w);return mix(a,b,Math.sin((1-f)*w)/s,Math.sin(f*w)/s)};
+// ── 計算モデル ──
+const RANGE=7500,legH=d=>d*1.05/1800+.5,STOP=1,S={o:'東京',d:'ロンドン',ground:2,pax:500,eff:6.8,border:15000,mode:'mix',view:'dist',basis:'door',sort:'d',pt:null,jw:15,jx:75,jb:'on',js:'稚内',jr:'北海道',jpv:'geo'};
+let hubs=[];
+const find=n=>n==='pt'&&S.pt?S.pt:CITY.find(c=>c.n===n)||CITY[0];
+function network(o){ // 出発地から各経由地までの最短時間（給油込み）
+  hubs=CITY.filter(c=>km(c.v,o.v)>1).map(c=>{const k=km(c.v,o.v);return{c,t:k<=RANGE?legH(k):1e9,k,via:[]}});
+  for(let i=0;i<3;i++)for(const h of hubs)for(const g of hubs){if(g===h||g.t>1e8)continue;const k=km(g.c.v,h.c.v);if(k<=RANGE&&g.t+STOP+legH(k)<h.t-1e-9){h.t=g.t+STOP+legH(k);h.k=g.k+k;h.via=[...g.via,g.c]}}
+}
+function sst(o,v){const d=km(o.v,v);if(d<=RANGE)return{ride:legH(d),k:d,via:[],door:1.5};
+  let b={ride:1e9,k:d,via:[]};for(const h of hubs){if(h.t>1e8)continue;const k=km(h.c.v,v);if(k<=RANGE&&k>1){const t=h.t+STOP+legH(k);if(t<b.ride)b={ride:t,k:h.k+k,via:[...h.via,h.c]}}}b.door=1.5;return b}
+const spp=d=>({ride:.6+d/25000,door:S.ground});
+const eS=(k,n)=>S.eff*k*1.05/1000*(1+.05*n),eP=()=>54000/S.pax;
+const ideal=d=>{const n=Math.max(1,Math.ceil(d/RANGE));return{t:1.5+d*1.05/1800+.5*n+(n-1)*STOP,e:eS(d,n-1)}};
+const cross0=(f)=>{for(let d=100;d<=20000;d+=50)if(f(d))return d;return null};
+const tCross=()=>cross0(d=>S.ground+.6+d/25000<ideal(d).t),eCross=()=>cross0(d=>ideal(d).e>=eP());
+const val=x=>S.basis==='door'?x.ride+x.door:x.ride;
+const pick=(o,v,d)=>S.mode==='sp'||(S.mode==='mix'&&d>=S.border)?spp(d):sst(o,v);
+const hm=h=>{let m=Math.round(h*60);return m<60?m+'分':Math.floor(m/60)+'時間'+String(m%60).padStart(2,'0')+'分'},hs=h=>{const m=Math.round(h*60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')},N=x=>Math.round(x).toLocaleString('ja-JP');
+const EDGE=[3,4,6,8,10,12,1e9],band=t=>EDGE.findIndex(e=>t<e);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// ── 色と地図データ ──
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);let C={};
+function colors(){for(const k of['bg','ink','sub','line','sky','sea','land','disc','sst','sp','on','t0','t1','t2','t3','t4','t5','t6']){probe.style.color=`var(--${k})`;C[k]=getComputedStyle(probe).color}}
+const dots=[];{const b=atob(GEO.dots),st=GEO.step;let i=0;for(let r=0;r<150;r++){const la=-90+st/2+r*st,n=Math.max(1,Math.round(360*Math.cos(la*D)/st));for(let j=0;j<n;j++,i++)if(b.charCodeAt(i>>3)>>(i&7)&1)dots.push({v:mk('',la,-180+(j+.5)*360/n).v})}}
+const coast=GEO.coast.map(r=>{const p=[];for(let i=0;i<r.length;i+=2)p.push(mk('',r[i+1],r[i]).v);return p});
+function fit(cv){const w=cv.clientWidth,h=cv.clientHeight,k=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*k)||cv.height!==Math.round(h*k)){cv.width=Math.round(w*k);cv.height=Math.round(h*k)}const g=cv.getContext('2d');g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h);return[g,w,h,k]}
+const FONT='"B612","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif';
+function label(g,t,x,y,al,sz,halo,col){g.font=`700 ${sz}px ${FONT}`;g.textAlign=al;g.textBaseline='middle';g.lineJoin='round';g.lineWidth=5;g.strokeStyle=halo;g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)}
+// ── レース ──
+let R=null,cam=null,now=0,playing=false,last=0,layer=null;
+function plan(){
+  const o=find(S.o),q=find(S.d),d=km(o.v,q.v),a=sst(o,q.v),b=spp(d),pts=[o,...a.via,q];
+  const A=[{k:'gr',n:'空港へ移動・搭乗',h:1}];let t=1;
+  for(let i=1;i<pts.length;i++){A.push({k:'fly',n:i<pts.length-1?`${pts[i].n}へ飛行中`:'目的地へ飛行中',h:legH(km(pts[i-1].v,pts[i].v)),a:pts[i-1].v,b:pts[i].v});if(i<pts.length-1)A.push({k:'st',n:`${pts[i].n}で給油中`,h:STOP,a:pts[i].v,b:pts[i].v})}
+  A.push({k:'gr',n:'降機・移動',h:.5});
+  const B=[{k:'gr',n:'宇宙港へ移動・搭乗',h:S.ground-.5},{k:'fly',n:'弾道飛行中',h:b.ride,a:o.v,b:q.v},{k:'gr',n:'降機・移動',h:.5}];
+  R={o,q,d,a,b,pts,A,B,tA:a.ride+a.door,tB:b.ride+b.door,eA:eS(a.k,a.via.length),eB:eP()};R.max=Math.max(R.tA,R.tB);
+}
+function camera(){const o=R.o.v,q=R.q.v;let m=mix(o,q,1,1);if(Math.hypot(...m)<.02)m=cross(o,[.3,.2,.9]);m=norm(m);let n=norm(cross(o,q));if(n[2]*(m[2]<-.35?-1:1)>0)n=n.map(x=>-x);
+  const a=55*D,z=norm(mix(m,n,Math.cos(a),Math.sin(a))),y=norm(mix(m,z,1,-dot(m,z))),h=Math.max(.02,R.d/RE/2);
+  cam={x:cross(y,z),y,z,zoom:Math.max(1,Math.min(3.2,.78/Math.sin(Math.min(h,Math.PI/2)))),pk:.42*Math.sin(Math.min(h,1.5))};layer=null}
+const at=(P,t)=>{let s=0;for(const p of P){if(t<s+p.h||p===P[P.length-1])return{p,f:Math.max(0,Math.min(1,(t-s)/p.h)),i:P.indexOf(p)};s+=p.h}};
+function drawGlobe(){
+  const cv=$('globe'),[g,w,h,k]=fit(cv);if(!w)return;
+  const R0=Math.min(h*.5,w*.43)*cam.zoom,cx=w/2,cy=Math.max(h*.31,w<600?158:0)+R0*Math.sin(55*D);
+  const pr=(v,alt=0)=>{const s=R0*(1+alt);return[cx+dot(v,cam.x)*s,cy-dot(v,cam.y)*s,dot(v,cam.z)]};
+  const key=[w,h,k,C.sea].join();
+  if(!layer||layer.key!==key){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const l=c.getContext('2d');l.setTransform(k,0,0,k,0,0);
+    l.globalAlpha=.35;l.fillStyle=C.land;l.beginPath();l.arc(cx,cy,R0+10,0,7);l.fill();l.globalAlpha=1;l.fillStyle=C.sea;l.beginPath();l.arc(cx,cy,R0,0,7);l.fill();
+    l.fillStyle=C.land;const r=.0086*R0;l.beginPath();for(const p of dots){const[x,y,z]=pr(p.v);if(z<.03||x<-9||x>w+9||y>h+9)continue;const q=r*(.35+.65*z);l.moveTo(x+q,y);l.arc(x,y,q,0,7)}l.fill();
+    l.strokeStyle=C.land;l.globalAlpha=.55;l.lineWidth=1;l.beginPath();for(const c2 of coast){let on=false;for(const v of c2){const[x,y,z]=pr(v);if(z<0){on=false;continue}on?l.lineTo(x,y):l.moveTo(x,y);on=true}}l.stroke();
+    layer=c;layer.key=key}
+  g.setTransform(1,0,0,1,0,0);g.drawImage(layer,0,0);g.setTransform(k,0,0,k,0,0);
+  const altS=f=>.05*cam.pk*Math.sin(Math.PI*f)**.5,altP=f=>cam.pk*Math.sin(Math.PI*f);
+  const seg=(a,b,alt,f0,f1,col,wd,dash)=>{if(f1<=f0)return;g.beginPath();let on=false;const n=90;for(let i=0;i<=n;i++){const f=f0+(f1-f0)*i/n,al=alt(f),[x,y,z]=pr(slerp(a,b,f),al);const hid=z<0&&Math.hypot(x-cx,y-cy)<R0;if(hid){on=false;continue}on?g.lineTo(x,y):g.moveTo(x,y);on=true}g.setLineDash(dash||[]);g.lineCap='round';g.strokeStyle=col;g.lineWidth=wd;g.stroke();g.setLineDash([])};
+  const sa=at(R.A,now),sb=at(R.B,now),halo=C.bg;
+  R.A.forEach((p,i)=>{if(p.k!=='fly')return;const f=i<sa.i?1:i===sa.i?sa.f:0;seg(p.a,p.b,altS,0,1,halo,6);seg(p.a,p.b,altS,f,1,C.sst,2,[2,7]);seg(p.a,p.b,altS,0,f,C.sst,4)});
+  {const p=R.B[1],f=sb.i>1?1:sb.i===1?sb.f:0;seg(p.a,p.b,altP,0,1,halo,6);seg(p.a,p.b,altP,f,1,C.sp,2,[2,7]);seg(p.a,p.b,altP,0,f,C.sp,4)}
+  const craft=(P,s,alt,col,big)=>{let a=R.o.v,b=R.q.v,f=0;if(s.i===P.length-1){f=1;const l=P[P.length-2];a=l.a;b=l.b}else if(s.i===0){a=P[1].a;b=P[1].b}else{a=s.p.a;b=s.p.b;f=s.p.k==='st'?0:s.f;if(s.p.k==='st'){const l=P[s.i-1];a=l.a;b=l.b;f=1}}
+    const p=pr(slerp(a,b,f),alt(f)),e=.004,p0=pr(slerp(a,b,Math.max(0,f-e)),alt(Math.max(0,f-e))),p1=pr(slerp(a,b,Math.min(1,f+e)),alt(Math.min(1,f+e)));if(p[2]<0&&Math.hypot(p[0]-cx,p[1]-cy)<R0)return;
+    g.save();g.translate(p[0],p[1]);g.rotate(Math.atan2(p1[1]-p0[1],p1[0]-p0[0]));g.beginPath();
+    if(big){g.moveTo(17,0);g.quadraticCurveTo(12,-5,4,-5);g.lineTo(-4,-6);g.lineTo(-11,-12);g.lineTo(-14,-12);g.lineTo(-13,0);g.lineTo(-14,12);g.lineTo(-11,12);g.lineTo(-4,6);g.lineTo(4,5);g.quadraticCurveTo(12,5,17,0)}
+    else{g.moveTo(20,0);g.lineTo(6,-2.5);g.lineTo(-10,-11);g.lineTo(-12,-11);g.lineTo(-10,-3);g.lineTo(-15,0);g.lineTo(-10,3);g.lineTo(-12,11);g.lineTo(-10,11);g.lineTo(6,2.5);g.closePath()}
+    g.lineJoin='round';g.lineWidth=5;g.strokeStyle=halo;g.stroke();g.fillStyle=col;g.fill();g.restore()};
+  const P0=pr(R.o.v),P1=pr(R.q.v);
+  R.pts.forEach((c,i)=>{const p=pr(c.v);if(p[2]<-.02)return;const end=!i||i===R.pts.length-1;g.beginPath();g.arc(p[0],p[1],end?7:5,0,7);g.fillStyle=halo;g.fill();g.lineWidth=3;g.strokeStyle=end?C.ink:C.sst;g.stroke();
+    const left=i===0?P0[0]<P1[0]:i===R.pts.length-1?P1[0]<=P0[0]:null;g.font=`700 16px ${FONT}`;const tw=g.measureText(c.n).width;let x=p[0],y=p[1]+24;if(end){x=Math.max(tw+8,Math.min(w-tw-8,p[0]+(left?-14:14)));y=p[1]+(P0[1]>h-40?-22:20)}else x=Math.max(tw/2+8,Math.min(w-tw/2-8,x));
+    label(g,end?c.n:c.n+'で給油',x,Math.min(h-14,y),end?(left?'right':'left'):'center',end?16:14,halo,end?C.ink:C.sst)});
+  craft(R.A,sa,altS,C.sst,false);craft(R.B,sb,altP,C.sp,true);
+}
+function tick(){ // 時刻に連動する部分
+  $('clock').textContent=hm(now).replace(/^(\d+)分$/,'0時間$1分').replace('時間0分','時間00分');$('time').value=now/R.max*1000;$('time').setAttribute('aria-valuetext',hm(now));
+  for(const[x,P,T]of[['A',R.A,R.tA],['B',R.B,R.tB]]){$('now'+x).textContent=now>=T-1e-6?'到着しました':at(P,now).p.n;const e=$('lane'+x).querySelector('.head');if(e)e.style.left=now/R.max*100+'%'}
+  $('play').textContent=playing?'一時停止':now>=R.max-1e-6?'もう一度':now>0&&now<R.max&&!R.fresh?'再開':'レース開始';drawGlobe()}
+function lanes(){for(const[x,P,T]of[['A',R.A,R.tA],['B',R.B,R.tB]]){let s=0;$('lane'+x).innerHTML=P.map(p=>{const l=s/R.max*100,w=p.h/R.max*100;s+=p.h;return`<div class="ph ${p.k}" style="left:${l}%;width:${w}%" title="${esc(p.n)} ${hm(p.h)}">${p.k==='fly'&&w>13?hs(p.h):''}</div>`}).join('')+'<div class="head"></div>';$('tot'+x).textContent=hm(T)}}
+function bouts(){const r=R,cA=r.eA*1000/43.2*2.712,cB=980000/S.pax,sub=r.d*1.05/870+2+(r.d>15000?1.5:0);
+  const B=[['所要時間',r.tA,r.tB,hm,`いまの旅客機なら約${Math.round(sub)}時間。`],['エネルギー（1人）',r.eA,r.eB,x=>N(x)+' GJ',`超音速機が実際に飛ぶのは${N(r.a.k*1.05)}km。`],['燃料代（1人）',cA,cB,x=>'$'+N(x),'機体や整備の費用は含みません。']];
+  $('bouts').innerHTML=B.map(([n,a,b,f,note])=>{const m=Math.max(a,b),sW=a<b,ra=Math.max(a,b)/Math.min(a,b);return`<div class="bout"><h3>${n}<span style="color:var(${sW?'--sst':'--sp'})">${ra<1.03?'ほぼ互角':(sW?'超音速機':'スペースプレーン')+'の勝ち'}</span></h3><div class="vs">${[['超音速機',a,'--sst'],['スペースプレーン',b,'--sp']].map(([l,v,c])=>`<div style="--c:var(${c})"><div class="v"><span>${l}</span><b class="num">${f(v)}</b></div><i style="width:${v/m*100}%"></i></div>`).join('')}</div><p class="sub">${note}</p></div>`}).join('');
+  const w=r.tB<r.tA,df=Math.abs(r.tA-r.tB);$('head').textContent=df<.05?`${r.o.n}から${r.q.n}へ、ほぼ同着`:`${r.o.n}から${r.q.n}へ、先に着くのは${w?'スペースプレーン':'超音速機'}`;
+  $('lead').textContent=`${N(r.d)}km。${df<.05?'':`差は${hm(df)}です。`}超音速機は${r.a.via.length?r.a.via.map(c=>c.n).join('と')+'で給油して':'直行で'}${hm(r.tA)}、スペースプレーンは${hm(r.tB)}。`}
+// ── 円形地図 ──
+let M=null,morph=0,mt=0,mraf=0,cityXY=[];
+function project(){const o=find(S.o),v=o.v;let e=norm(cross([0,0,1],v));const n=cross(v,e);let max=0;
+  const f=q=>{const c=Math.acos(Math.max(-1,Math.min(1,dot(v,q)))),d=c*RE,x=dot(q,e),y=dot(q,n),l=Math.hypot(x,y)||1,t=val(pick(o,q,d));return{c,d,t,ux:x/l,uy:y/l}};
+  const ds=dots.map(p=>f(p.v)),cs=CITY.filter(c=>c!==o).map(c=>({city:c,...f(c.v)}));if(S.pt&&S.d==='pt')cs.push({city:S.pt,...f(S.pt.v)});for(const p of ds)if(p.t<1e8&&p.t>max)max=p.t;for(const p of cs)max=Math.max(max,p.t);
+  M={o,ds,cs,max:max*1.03,e,n,v}}
+function drawMap(){const[g,w]=fit($('map'));if(!w||!M)return;const c=w/2,Q=w/2-2,m=morph,rad=p=>Q*((p.c/Math.PI)*(1-m)+(Math.min(p.t,M.max)/M.max)*m);
+  g.fillStyle=C.disc;g.beginPath();g.arc(c,c,Q,0,7);g.fill();
+  const groups=[[],[],[],[],[],[],[]];for(const p of M.ds)groups[band(p.t)].push(p);const s=Math.max(1.05,.0043*Q);
+  groups.forEach((G,i)=>{g.fillStyle=C['t'+i];g.beginPath();for(const p of G){const r=rad(p),x=c+p.ux*r,y=c-p.uy*r,st=1+(Math.min(7,p.c/Math.max(.05,Math.sin(p.c)))-1)*(1-m);if(st<1.15){g.moveTo(x+s,y);g.arc(x,y,s,0,7)}else{const a=Math.atan2(-p.ux,-p.uy);g.moveTo(x+Math.cos(a)*s*st,y+Math.sin(a)*s*st);g.ellipse(x,y,s*st,s*1.05,a,0,6.2832)}}g.fill()});
+  const ring=(r,t,col,da,ang)=>{if(r<4||r>Q+1)return;g.beginPath();g.arc(c,c,r,0,7);g.setLineDash(da);g.strokeStyle=col;g.lineWidth=da.length?1.2:2.5;g.stroke();g.setLineDash([]);if(t)rl.push([t,c+Math.cos(ang)*r,c+Math.sin(ang)*r,col])},rl=[];
+  if(m<.5){g.globalAlpha=1-m*2;for(const d of[5000,10000,15000])ring(Q*d/20015,N(d)+'km',C.sub,[2,5],.62);if(S.mode!=='sp'&&!(S.mode==='mix'&&S.border<=RANGE))ring(Q*RANGE/20015,'直行はここまで',C.sst,[],1.15);if(S.mode==='mix'&&S.border<20000)ring(Q*S.border/20015,'ここからスペースプレーン',C.ink,[],1.75)}
+  else{g.globalAlpha=m*2-1;const st=M.max>9?2:1;for(let h=st;h<=M.max;h+=st)ring(Q*h/M.max,h+'時間',C.sub,[2,5],.62)}
+  const sz=w<480?13:14,box=[],hit=(x,y,a,b)=>box.some(q=>x<q[2]&&a>q[0]&&y<q[3]&&b>q[1]);
+  for(const[t,x,y,col]of rl){g.font=`700 13px ${FONT}`;const tw=g.measureText(t).width;const X=Math.min(w-tw/2-4,Math.max(tw/2+4,x));box.push([X-tw/2-2,y-9,X+tw/2+2,y+9]);label(g,t,X,y,'center',13,C.disc,col)}g.globalAlpha=1;
+  const sel=find(S.d);cityXY=M.cs.map(p=>{const r=rad(p);return{p,x:c+p.ux*r,y:c-p.uy*r}});
+  box.push([c-8,c-8,c+8,c+8]);const want=['ロンドン','ニューヨーク','シドニー','ロサンゼルス','サンパウロ','シンガポール','ドバイ','デリー','モスクワ','ヨハネスブルク','ホノルル','パリ','北京','カイロ','ナイロビ'],ord=[...cityXY].sort((a,b)=>{const k=q=>q.p.city===sel?-1:want.includes(q.p.city.n)?want.indexOf(q.p.city.n):50;return k(a)-k(b)});
+  const on=ord[0];if(on){g.beginPath();g.moveTo(c,c);g.lineTo(on.x,on.y);g.strokeStyle=C.ink;g.lineWidth=2;g.stroke()}
+  for(const q of cityXY){const s2=q.p.city===sel;g.beginPath();g.arc(q.x,q.y,s2?6:3.6,0,7);g.fillStyle=s2?C.ink:C.bg;g.fill();g.lineWidth=2;g.strokeStyle=s2?C.bg:C.ink;g.stroke()}
+  g.font=`700 ${sz}px ${FONT}`;{const t=M.o.n,tw=g.measureText(t).width;label(g,t,c,c-18,'center',sz+1,C.disc,C.ink);box.push([c-tw/2-4,c-28,c+tw/2+4,c-8])}
+  for(const q of ord){const n=q.p.city.n;g.font=`700 ${sz}px ${FONT}`;const tw=g.measureText(n).width;for(const[x,y]of[[q.x+9,q.y],[q.x-9-tw,q.y],[q.x-tw/2,q.y+15],[q.x-tw/2,q.y-15]]){if(x<2||x+tw>w-2)continue;if(hit(x-1,y-8,x+tw+1,y+8))continue;box.push([x-2,y-9,x+tw+2,y+9]);label(g,n,x,y,'left',sz,C.disc,C.ink);break}}
+  g.beginPath();g.arc(c,c,6,0,7);g.fillStyle=C.sst;g.fill();g.lineWidth=2.5;g.strokeStyle=C.bg;g.stroke();
+}
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+function morphTo(t){cancelAnimationFrame(mraf);const a=morph,s=performance.now();if(still.matches){morph=t;return drawMap()}const f=n=>{const k=Math.min(1,(n-s)/1100),e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;morph=a+(t-a)*e;drawMap();if(k<1)mraf=requestAnimationFrame(f)};mraf=requestAnimationFrame(f)}
+const near=e=>{const b=$('map').getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let q=null,m=18;for(const c of cityXY){const d=Math.hypot(c.x-x,c.y-y);if(d<m){m=d;q=c}}return[q,x,y,b.width]};
+$('map').addEventListener('pointermove',e=>{const[q,,,w]=near(e),t=$('tip');if(!q){t.style.visibility='hidden';return}const o=find(S.o);t.innerHTML=`<b>${esc(q.p.city.n)}</b> ${N(q.p.d)}km<br>超音速機 ${hm(val(sst(o,q.p.city.v)))}<br>スペースプレーン ${hm(val(spp(q.p.d)))}`;t.style.visibility='visible';t.style.left=Math.max(0,Math.min(w-t.offsetWidth,q.x-t.offsetWidth/2))+'px';t.style.top=(q.y>100?q.y-t.offsetHeight-12:q.y+14)+'px'});
+$('map').addEventListener('pointerleave',()=>$('tip').style.visibility='hidden');
+$('map').addEventListener('click',e=>{const[q,x,y,w]=near(e);if(q){S.d=q.p.city===S.pt?'pt':q.p.city.n}else{if(S.view!=='dist')return;const X=x-w/2,Y=w/2-y,r=Math.hypot(X,Y)/(w/2-2);if(r>1||r*20015<300)return;const c=r*Math.PI,l=Math.hypot(X,Y),u=mix(M.e,M.n,X/l,Y/l),v=mix(M.v,u,Math.cos(c),Math.sin(c)),la=Math.asin(v[2])/D,lo=Math.atan2(v[1],v[0])/D;S.pt=mk(`${la<0?'南緯':'北緯'}${Math.abs(la).toFixed(0)}度・${lo<0?'西経':'東経'}${Math.abs(lo).toFixed(0)}度`,la,lo,'');S.d='pt'}route(false)});
+// ── グラフ ──
+function chart(id,yMax,step,fA,fB,unit,xc,sel){const s=$(id),W=s.clientWidth,H=300;if(!W)return;const l=44,r=8,t=26,b=30,x=d=>l+(W-l-r)*d/20000,y=v=>H-b-(H-b-t)*Math.min(v,yMax)/yMax;let h='';
+  for(let v=0;v<=yMax+.01;v+=step)h+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink)" stroke-opacity=".18"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  h+=`<text x="${l-6}" y="${t-12}" text-anchor="end">${unit}</text>`;for(const d of W<420?[0,10000,20000]:[0,5000,10000,15000,20000])h+=`<text x="${x(d)}" y="${H-8}" text-anchor="${d===20000?'end':'middle'}">${d?d/1000+',000':0}${d===20000?'km':''}</text>`;
+  const P=f=>{let o='';for(let d=200;d<=20000;d+=50)o+=(o?'L':'M')+x(d).toFixed(1)+','+y(f(d)).toFixed(1);return o};
+  h+=`<path d="${P(fA)}" fill="none" stroke="var(--sst)" stroke-width="3.5"/><path d="${P(fB)}" fill="none" stroke="var(--sp)" stroke-width="3.5"/>`;
+  h+=`<line x1="${x(sel)}" x2="${x(sel)}" y1="${t}" y2="${H-b}" stroke="var(--ink)" stroke-dasharray="3 4"/><text x="${x(sel)+(sel>13000?-6:6)}" y="${t+4}" text-anchor="${sel>13000?'end':'start'}">${esc(R.q.n)}</text>`;
+  if(xc)h+=`<circle cx="${x(xc)}" cy="${y(fB(xc))}" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/>`;
+  const yA=y(fA(19800)),yB=y(fB(19800)),up=yA<yB;h+=`<text x="${W-r}" y="${Math.max(14,yA+(up?-10:20))}" text-anchor="end" style="fill:var(--sst);font-weight:700">超音速機</text><text x="${W-r}" y="${Math.max(14,yB+(up?20:-10))}" text-anchor="end" style="fill:var(--sp);font-weight:700">スペースプレーン</text>`;s.innerHTML=h}
+function charts(){const a=tCross(),b=eCross();chart('cT',18,3,d=>ideal(d).t,d=>S.ground+.6+d/25000,'時間',a,R.d);const e=eP(),mx=Math.max(160,Math.ceil(Math.max(ideal(20000).e,Math.min(e,280))/40)*40+20),st=mx>200?80:40;chart('cE',Math.ceil(mx/st)*st,st,d=>ideal(d).e,()=>e,'GJ',b,R.d);
+  $('cTn').textContent=a?`約${N(a)}kmを超えると、宇宙港での手間を入れてもスペースプレーンが先に着きます。階段状の段差は給油です。`:'この条件では、どの距離でも超音速機が先に着きます。';
+  $('cEn').textContent=(b?`約${N(b)}kmで並びます。それより近ければ超音速機、遠ければスペースプレーンが省エネです。`:'この条件では、どの距離でも超音速機のほうが省エネです。')+(e>mx?`スペースプレーンは${N(e)}GJで、目盛りの外です。`:'');
+  $('fit').innerHTML=[[a,'時間が並ぶ距離'],[b,'エネルギーが並ぶ距離'],[15000,'前回の版'],[10000,'最初の版']].filter(q=>q[0]).map(([v,n])=>`<button class="btn" data-v="${v}">${n} ${N(v)}km</button>`).join('')}
+// ── 一覧と国内 ──
+function table(){const o=find(S.o),L=CITY.filter(c=>c!==o).map(c=>{const d=km(o.v,c.v),a=sst(o,c.v);return{c,d,a,x:val(a),y:val(spp(d))}});L.sort(S.sort==='d'?(p,q)=>p.d-q.d:S.sort==='a'?(p,q)=>p.x-q.x:(p,q)=>(q.x-q.y)-(p.x-p.y));
+  $('rows').innerHTML=L.map(q=>`<tr class="${q.c.n===S.d?'on':''}"><td><button data-c="${esc(q.c.n)}">${esc(q.c.n)}</button><small>${N(q.d)}km${q.a.via.length?'・'+q.a.via.map(v=>v.n).join('、')+'経由':''}</small></td><td class="num ${q.x<q.y?'win':''}">${hs(q.x)}</td><td class="num ${q.y<q.x?'win':''}">${hs(q.y)}</td><td class="num" style="color:var(${q.x<q.y?'--sst':'--sp'})">${hs(Math.abs(q.x-q.y))}</td></tr>`).join('')}
+// 新幹線の駅（すべてリニア化）: 名前:[経度,緯度,東京からの想定キロ,地方]
+const ST={東京:[139.767,35.681,0,'関東'],宇都宮:[139.898,36.559,101,'関東'],郡山:[140.388,37.398,209,'東北'],福島:[140.459,37.754,252,'東北'],仙台:[140.882,38.26,325,'東北'],一ノ関:[141.138,38.926,409,'東北'],新花巻:[141.173,39.407,458,'東北'],盛岡:[141.136,39.701,490,'東北'],八戸:[141.431,40.509,582,'東北'],新青森:[140.693,40.827,660,'東北'],新函館北斗:[140.649,41.905,800,'北海道'],札幌:[141.351,43.069,1000,'北海道'],
+高崎:[139.013,36.322,94,'関東'],長岡:[138.854,37.447,243,'中部'],新潟:[139.061,37.912,300,'中部'],長野:[138.189,36.643,200,'中部'],富山:[137.213,36.701,380,'中部'],金沢:[136.648,36.578,430,'中部'],福井:[136.223,36.062,500,'中部'],敦賀:[136.075,35.645,545,'中部'],
+静岡:[138.389,34.972,167,'中部'],浜松:[137.734,34.704,239,'中部'],名古屋:[136.882,35.171,286,'中部'],京都:[135.759,34.986,410,'近畿'],新大阪:[135.5,34.733,450,'近畿'],姫路:[134.691,34.827,522,'近畿'],岡山:[133.918,34.666,590,'中国・四国'],広島:[132.475,34.398,730,'中国・四国'],新山口:[131.397,34.094,858,'中国・四国'],小倉:[130.883,33.887,935,'九州'],博多:[130.421,33.59,1000,'九州'],熊本:[130.689,32.79,1090,'九州'],鹿児島中央:[130.541,31.584,1210,'九州'],長崎:[129.869,32.752,1110,'九州']};
+const MAG=['東京 名古屋 京都 新大阪 姫路 岡山 広島 新山口 小倉 博多 熊本 鹿児島中央','東京 静岡 浜松 名古屋','博多 長崎','東京 宇都宮 郡山 福島 仙台 一ノ関 新花巻 盛岡 八戸 新青森 新函館北斗 札幌','東京 高崎 長岡 新潟','高崎 長野 富山 金沢 福井 敦賀 京都'];
+// 在来線: 名前|経度,緯度|乗る駅|分|列車|地方|確認(1=時刻表などで確認, 0=概算)|途中の通過点(経度,緯度;…)
+const RL=`旭川|142.358,43.763|札幌|85|特急ライラック|北海道|1|141.78,43.2;141.91,43.56
+名寄|142.462,44.348|札幌|146|特急宗谷|北海道|1|141.78,43.2;141.91,43.56;142.358,43.763
+稚内|141.677,45.417|札幌|312|特急宗谷|北海道|1|141.78,43.2;141.91,43.56;142.358,43.763;142.462,44.348;142.26,44.73;141.85,45.01
+帯広|143.202,42.918|札幌|160|特急おおぞら|北海道|1|141.65,42.83;142.4,43.0;142.75,43.09
+釧路|144.383,42.990|札幌|250|特急おおぞら|北海道|1|141.65,42.83;142.4,43.0;142.75,43.09;143.202,42.918
+根室|145.585,43.331|釧路|133|花咲線の快速ノサップ|北海道|1|144.85,43.12;145.13,43.2
+北見|143.898,43.803|札幌|276|特急オホーツク|北海道|1|141.78,43.2;141.91,43.56;142.358,43.763;143.35,44.05
+網走|144.256,44.012|札幌|325|特急オホーツク|北海道|1|141.78,43.2;141.91,43.56;142.358,43.763;143.35,44.05;143.898,43.803
+小樽|140.994,43.198|札幌|35|快速エアポート|北海道|0|
+室蘭|140.973,42.316|札幌|95|特急すずらん|北海道|0|141.65,42.83;141.6,42.64
+富良野|142.383,43.342|札幌|130|特急と根室線|北海道|0|141.78,43.2;141.91,43.56
+函館|140.726,41.774|新函館北斗|15|快速はこだてライナー|北海道|1|
+青森|140.735,40.829|新青森|6|奥羽線|東北|0|
+弘前|140.485,40.600|新青森|30|特急つがる|東北|0|
+大館|140.560,40.285|新青森|70|特急つがる|東北|0|140.485,40.6
+大湊|141.143,41.280|八戸|100|快速しもきた|東北|0|141.26,40.87
+久慈|141.777,40.190|八戸|110|八戸線|東北|0|141.65,40.45
+秋田|140.130,39.717|盛岡|86|こまち（在来線区間）|東北|1|140.56,39.7;140.48,39.46
+宮古|141.947,39.640|盛岡|135|山田線|東北|0|141.5,39.65
+釜石|141.873,39.273|新花巻|110|釜石線|東北|0|141.53,39.33
+気仙沼|141.560,38.910|一ノ関|85|大船渡線|東北|0|
+石巻|141.303,38.435|仙台|60|仙石東北ライン|東北|0|
+山形|140.328,38.249|福島|65|つばさ（在来線区間）|東北|0|140.1,37.9
+新庄|140.306,38.762|福島|115|つばさ（在来線区間）|東北|0|140.1,37.9;140.328,38.249
+酒田|139.844,38.923|新潟|130|特急いなほ|東北|0|139.48,38.22;139.8,38.73
+会津若松|139.930,37.508|郡山|70|磐越西線|東北|0|
+日光|139.622,36.747|宇都宮|45|日光線|関東|0|
+水戸|140.477,36.371|東京|75|特急ひたち|関東|0|140.2,36.08
+いわき|140.892,37.058|東京|135|特急ひたち|関東|0|140.2,36.08;140.477,36.371;140.66,36.6
+銚子|140.827,35.730|東京|110|特急しおさい|関東|0|140.32,35.66
+館山|139.862,34.997|東京|140|内房線|関東|0|140.1,35.6;139.9,35.33
+甲府|138.569,35.667|東京|95|特急かいじ|中部|0|139.34,35.65;138.95,35.6
+伊豆急下田|138.945,34.679|東京|155|特急踊り子|中部|0|139.48,35.33;139.15,35.25;139.1,34.97
+松本|137.965,36.231|長野|50|特急しなの|中部|0|
+高山|137.252,36.141|富山|87|特急ひだ|中部|1|
+和倉温泉|136.900,37.075|金沢|60|特急能登かがり火|中部|0|136.77,36.9
+伊勢市|136.710,34.491|名古屋|90|快速みえ|近畿|0|136.62,34.97;136.51,34.73
+新宮|135.992,33.727|名古屋|200|特急南紀|近畿|0|136.62,34.97;136.51,34.73;136.2,34.07
+奈良|135.820,34.680|京都|45|みやこ路快速|近畿|0|
+和歌山|135.191,34.232|新大阪|60|特急くろしお|近畿|1|135.3,34.4
+白浜|135.372,33.683|新大阪|143|特急くろしお|近畿|1|135.3,34.4;135.191,34.232;135.16,33.89
+串本|135.781,33.475|新大阪|202|特急くろしお|近畿|1|135.3,34.4;135.191,34.232;135.16,33.89;135.372,33.683;135.5,33.5
+東舞鶴|135.395,35.468|京都|100|特急まいづる|近畿|0|135.47,35.1;135.25,35.3
+城崎温泉|134.813,35.625|京都|145|特急きのさき|近畿|0|135.47,35.1;135.13,35.3;134.82,35.54
+鳥取|134.228,35.494|岡山|110|特急スーパーいなば|中国・四国|0|134.35,34.85;134.25,35.27
+米子|133.337,35.424|岡山|133|特急やくも|中国・四国|1|133.77,34.6;133.47,34.98
+松江|133.063,35.464|岡山|156|特急やくも|中国・四国|1|133.77,34.6;133.47,34.98;133.337,35.424
+出雲市|132.757,35.361|岡山|183|特急やくも|中国・四国|1|133.77,34.6;133.47,34.98;133.337,35.424;133.063,35.464
+山口|131.480,34.172|新山口|25|山口線|中国・四国|0|
+益田|131.842,34.677|新山口|100|特急スーパーおき|中国・四国|0|131.480,34.172;131.77,34.46
+浜田|132.066,34.927|新山口|145|特急スーパーおき|中国・四国|0|131.480,34.172;131.77,34.46;131.842,34.677
+高松|134.047,34.350|岡山|55|快速マリンライナー|中国・四国|0|133.81,34.45
+徳島|134.551,34.075|高松|70|特急うずしお|中国・四国|0|134.4,34.22
+松山|132.751,33.840|岡山|160|特急しおかぜ|中国・四国|1|133.81,34.45;133.65,34.13;133.0,34.06
+宇和島|132.569,33.227|松山|85|特急宇和海|中国・四国|0|132.54,33.5
+高知|133.543,33.567|岡山|144|特急南風|中国・四国|1|133.81,34.45;133.79,34.0
+中村|132.944,32.983|高知|105|特急あしずり|中国・四国|0|133.29,33.39;133.13,33.21
+別府|131.500,33.280|小倉|73|特急ソニック|九州|1|131.19,33.6;131.35,33.55
+大分|131.606,33.233|小倉|83|特急ソニック|九州|1|131.19,33.6;131.35,33.55;131.5,33.28
+延岡|131.672,32.590|大分|126|特急にちりん|九州|1|131.9,32.96
+佐世保|129.727,33.164|博多|110|特急みどり|九州|0|130.297,33.264;130.02,33.19
+都城|131.070,31.734|鹿児島中央|70|特急きりしま|九州|0|130.75,31.73
+宮崎|131.432,31.916|鹿児島中央|128|特急きりしま|九州|1|130.75,31.73;131.07,31.734
+指宿|130.643,31.237|鹿児島中央|60|快速なのはな|九州|1|130.53,31.42
+枕崎|130.297,31.271|鹿児島中央|159|指宿枕崎線（山川で乗り換え）|九州|1|130.53,31.42;130.643,31.237;130.58,31.19`.split('\n').map(l=>{const[n,p,f,m,tr,r,v,w]=l.split('|');return{n,p:p.split(',').map(Number),f,m:+m,tr,r,v:+v,w:w?w.split(';').map(q=>q.split(',').map(Number)):[]}});
+const JB=[1.5,2,3,4,6,8,1e9],jband=t=>JB.findIndex(e=>t<e),TK=ST.東京;
+let J=null,jm=0,jraf=0,jxy=[];
+const jdot=[];{const G=GEO.jpGrid,a=atob(G.main),b=atob(G.isle);for(let r=0;r<G.ny;r++)for(let q=0;q<G.nx;q++){const i=r*G.nx+q,m=a.charCodeAt(i>>3)>>(i&7)&1;if(m||b.charCodeAt(i>>3)>>(i&7)&1)jdot.push({x:G.lon0+(q+(r&1)*.5)*G.dx,y:G.lat0+r*G.dy,m})}}
+const gk=(ax,ay,bx,by)=>Math.hypot((ax-bx)*Math.cos((ay+by)/2*D),ay-by)*111.2;
+// 今の新幹線の東京からの所要時間（分・概算）。帯広と釧路は南千歳で乗り継ぐ時刻表の値
+const NOW={東京:0,宇都宮:50,郡山:78,福島:90,仙台:92,一ノ関:125,新花巻:170,盛岡:130,八戸:165,新青森:180,新函館北斗:240,札幌:460,高崎:50,長岡:92,新潟:100,長野:85,富山:130,金沢:148,福井:170,敦賀:192,静岡:60,浜松:80,名古屋:95,京都:132,新大阪:147,姫路:178,岡山:192,広島:234,新山口:268,小倉:275,博多:292,熊本:330,鹿児島中央:375,長崎:390},NOWX={帯広:589,釧路:679};
+// 羽田から直行便のある空港: 名前|経度,緯度|出発から到着までの分（概算）
+const AIR=`新千歳|141.692,42.775|95
+稚内|141.801,45.404|115
+旭川|142.447,43.671|100
+紋別|143.404,44.304|105
+女満別|144.164,43.881|105
+中標津|144.960,43.578|100
+釧路|144.193,43.041|95
+帯広|143.217,42.733|95
+函館|140.822,41.770|80
+青森|140.691,40.735|75
+三沢|141.368,40.703|75
+大館能代|140.371,40.192|70
+秋田|140.219,39.616|65
+庄内|139.787,38.812|60
+山形|140.371,38.412|60
+富山|137.188,36.648|60
+小松|136.407,36.394|60
+能登|136.962,37.293|60
+南紀白浜|135.364,33.662|70
+伊丹|135.438,34.786|65
+関西|135.244,34.434|75
+神戸|135.224,34.633|70
+岡山|133.855,34.757|75
+鳥取|134.167,35.530|75
+米子|133.236,35.492|80
+出雲|132.890,35.414|85
+萩・石見|131.790,34.676|95
+広島|132.919,34.436|85
+岩国|132.236,34.144|95
+山口宇部|131.279,33.930|95
+高松|134.016,34.214|75
+徳島|134.607,34.133|75
+高知|133.670,33.546|80
+松山|132.700,33.827|85
+北九州|131.035,33.846|100
+福岡|130.451,33.586|110
+佐賀|130.302,33.150|110
+長崎|129.914,32.917|115
+熊本|130.855,32.837|105
+大分|131.737,33.479|95
+宮崎|131.449,31.877|105
+鹿児島|130.719,31.803|115`.split('\n').map(l=>{const[n,p,m]=l.split('|');return{n,p:p.split(',').map(Number),m:+m}});
+// 空港から駅まで列車やバスが速い区間（分）
+const LINK={新千歳:{札幌:40,小樽:75},伊丹:{新大阪:25,京都:55},関西:{和歌山:45},福岡:{博多:6},宮崎:{宮崎:12,延岡:75}};
+function airTimes(){const near=[],base=a=>(S.jx+a.m+20)/60;for(const a of AIR){const t=base(a);near.push([a.p[0],a.p[1],t,a.n]);for(const[n,m]of Object.entries(LINK[a.n]||{})){const c=ST[n]?{x:ST[n][0],y:ST[n][1]}:(c=>({x:c.p[0],y:c.p[1]}))(RL.find(c=>c.n===n));near.push([c.x,c.y,t+m/60,a.n,n])}}return near}
+const reach=(near,x,y)=>{let b=1e9,via;for(const q of near){if(q[2]>=b)continue;const v=q[2]+gk(x,y,q[0],q[1])/40;if(v<b){b=v;via=q[3]}}return[b,via]};
+function railNear(P){const near=[];for(const n in ST)near.push([ST[n][0],ST[n][1],P[n].t]);
+  for(const c of RL){const b=P[c.n],L=[[P[c.f].x,P[c.f].y],...c.w,c.p],s=[0];for(let i=1;i<L.length;i++)s.push(s[i-1]+gk(...L[i-1],...L[i]));const t0=b.t-c.m/60;for(let i=1;i<L.length;i++){const k=Math.max(1,Math.round((s[i]-s[i-1])/14));for(let j=1;j<=k;j++){const g=j/k;near.push([L[i-1][0]+(L[i][0]-L[i-1][0])*g,L[i-1][1]+(L[i][1]-L[i-1][1])*g,t0+c.m/60*(s[i-1]+(s[i]-s[i-1])*g)/s[L.length-1]])}}}
+  return near}
+function jcalc(){const P={},Q={},w=S.jw/60;for(const n in ST){const q=ST[n];P[n]={n,x:q[0],y:q[1],r:q[3],mag:1,t:q[2]/420+(n==='東京'?0:.5),legs:n==='東京'?[]:[['g','東京駅までの移動など',.5],['m',`リニア　東京→${n}`,q[2]/420]]};Q[n]={x:q[0],y:q[1],t:NOW[n]/60+(n==='東京'?0:.5)}}
+  for(const c of RL){const f=P[c.f],legs=f.n==='東京'?[['g','東京駅までの移動など',.5]]:[...f.legs,['w',`${c.f}で乗り換え`,w]];legs.push(['r',`${c.tr}　${c.f}→${c.n}`,c.m/60,c.v]);const t=legs.reduce((a,l)=>a+l[2],0);P[c.n]={n:c.n,x:c.p[0],y:c.p[1],r:c.r,t,legs,c};
+    Q[c.n]={x:c.p[0],y:c.p[1],t:NOWX[c.n]?NOWX[c.n]/60+.5:(c.f==='東京'?.5:Q[c.f].t+w)+c.m/60}}
+  const near=railNear(P),old=railNear(Q),air=airTimes();
+  for(const n in P){const a=P[n];a.old=Q[n].t;[a.air,a.via]=n==='東京'?[1e9]:reach(air,a.x,a.y)}
+  for(const d of jdot){if(!d.m){d.t=null;continue}d.t=Math.max(reach(near,d.x,d.y)[0],.25);const a=reach(air,d.x,d.y)[0];d.dn=reach(old,d.x,d.y)[0]-a;d.dm=d.t-a}
+  J={P,L:Object.values(P).filter(p=>p.n!=='東京')}}
+// 三角格子の上で「鉄道−飛行機」が0になる線を引く
+let jtri=null;
+function jedges(key){if(!jtri){const G=GEO.jpGrid,at=new Map();for(const d of jdot)if(d.m)at.set(Math.round((d.y-G.lat0)/G.dy)+','+Math.floor((d.x-G.lon0)/G.dx+1e-6),d);jtri=[];for(const[k,a]of at){const[r,q]=k.split(',').map(Number),o=r&1,b=at.get(r+','+(q+1)),up=at.get((r+1)+','+(q+o)),u2=at.get((r+1)+','+(q+o-1)),u1=at.get((r+1)+','+(q+o));if(b&&up)jtri.push([a,b,up]);if(u1&&u2)jtri.push([a,u1,u2])}}
+  const out=[];for(const T of jtri){const c=[];for(let i=0;i<3;i++){const a=T[i],b=T[(i+1)%3];if((a[key]>0)!==(b[key]>0)){const g=a[key]/(a[key]-b[key]);c.push([a.x+(b.x-a.x)*g,a.y+(b.y-a.y)*g,a.t+(b.t-a.t)*g])}}if(c.length===2)out.push(c)}return out}
+const mercY=la=>Math.log(Math.tan(Math.PI/4+la*D/2))/D;
+function jproj(w,h){const x0=128.9,x1=146.1,y1=mercY(45.75),y0=mercY(30.75),k=Math.min(w/(x1-x0),h/(y1-y0)),ox=(w-k*(x1-x0))/2,g=(x,y)=>[ox+(x-x0)*k,(y1-mercY(y))*k],c=g(TK[0],TK[1]);
+  let a=[0,0,0,0];const ray=(x,y,t)=>{const q=g(x,y),dx=q[0]-c[0],dy=q[1]-c[1],l=Math.hypot(dx,dy)||1;return[dx/l*t,dy/l*t]};
+  for(const d of jdot){if(d.t==null)continue;const q=ray(d.x,d.y,d.t);a=[Math.min(a[0],q[0]),Math.min(a[1],q[1]),Math.max(a[2],q[0]),Math.max(a[3],q[1])]}
+  const m=22,z=Math.min((w-2*m)/(a[2]-a[0]),(h-2*m)/(a[3]-a[1])),tx=(w-z*(a[0]+a[2]))/2,ty=(h-z*(a[1]+a[3]))/2;
+  return{z,tx,ty,f:(x,y,t)=>{const q=g(x,y);if(!jm)return q;const r=ray(x,y,t),e=jm;return[q[0]*(1-e)+(tx+r[0]*z)*e,q[1]*(1-e)+(ty+r[1]*z)*e]}}}
+// 短い線分をつないで1本の折れ線にする（点線を正しく描くため）
+function chain(E){const key=q=>q[0].toFixed(3)+','+q[1].toFixed(3),at=new Map();E.forEach((e,i)=>e.forEach(q=>{const k=key(q);(at.get(k)||at.set(k,[]).get(k)).push(i)}));const used=new Set(),out=[];
+  E.forEach((e,i)=>{if(used.has(i))return;used.add(i);const l=[...e];for(let side=0;side<2;side++){for(;;){const k=key(l[l.length-1]),j=(at.get(k)||[]).find(j=>!used.has(j));if(j===undefined)break;used.add(j);l.push(key(E[j][0])===k?E[j][1]:E[j][0])}l.reverse()}out.push(l)});return out}
+function drawJp(){const cv=$('jp'),[g,w,h]=fit(cv);if(!w||!J)return;const p=jproj(w,h),f=p.f,e=jm;
+  if(e<1){g.globalAlpha=1-e;g.fillStyle=C.bg;g.strokeStyle=C.sub;g.lineWidth=.8;g.beginPath();for(const r of GEO.japan){let s=0;for(let i=0;i<r.length;i+=2){if(r[i+1]<30.2)break;const[x,y]=f(r[i],r[i+1],1);s++?g.lineTo(x,y):g.moveTo(x,y)}}if(!e){g.fill();g.stroke()}g.globalAlpha=1}
+  if(e>.5){g.globalAlpha=e*2-1;for(let k=2;k<=14;k+=2){g.beginPath();g.arc(p.tx,p.ty,k*p.z,0,7);g.setLineDash([2,5]);g.strokeStyle=C.sub;g.lineWidth=1.2;g.stroke();g.setLineDash([])}g.globalAlpha=1}
+  const s=Math.max(1.1,w*.0031),G=[[],[],[],[],[],[],[],[]];for(const d of jdot)G[d.t==null?7:jband(d.t)].push(d);
+  G.forEach((L,i)=>{if(i===7&&e>.98)return;g.globalAlpha=i===7?1-e:1;g.fillStyle=i===7?C.line:C['t'+i];g.beginPath();for(const d of L){const[x,y]=f(d.x,d.y,d.t||1);if(y>h)continue;g.moveTo(x+s,y);g.arc(x,y,s,0,7)}g.fill()});g.globalAlpha=1;
+  const line=(pts,col,wd)=>{for(const[cc,ww]of[[C.bg,wd+3],[col,wd]]){g.beginPath();pts.forEach((q,i)=>{const[x,y]=f(...q);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle=cc;g.lineWidth=ww;g.lineJoin=g.lineCap='round';g.stroke()}};
+  probe.style.color='light-dark(#c4560a,#f5a35a)';const rail=getComputedStyle(probe).color,q=n=>{const a=J.P[n];return[a.x,a.y,a.t]};
+  const path=c=>{const a=J.P[c.f],b=J.P[c.n],L=[[a.x,a.y],...c.w,c.p],s=[0];for(let i=1;i<L.length;i++)s.push(s[i-1]+gk(...L[i-1],...L[i]));const m=s[L.length-1]||1,t0=a.t;return L.map((v,i)=>[v[0],v[1],t0+(b.t-t0)*s[i]/m])};
+  for(const c of RL)line(path(c),rail,2);for(const m of MAG)line(m.split(' ').map(q),C.sea,4);
+  let n=J.P[S.js];if(n){const ch=[];while(n&&n.c){ch.push(n.c);n=J.P[n.c.f]}for(const c of ch)line(path(c),C.ink,3.5);if(n&&n.n!=='東京'){const seg=mchain(n.n);line(seg.map(q),C.ink,4.5)}}
+  if(S.jb==='on'){probe.style.color='light-dark(#b8106e,#ff77c8)';const pink=getComputedStyle(probe).color;for(const[key,col,dash]of[['dn',C.ink,[6,5]],['dm',pink,[]]]){const L=chain(jedges(key)).map(l=>l.map(q=>f(...q)));for(const[cc,wd,dd]of[[C.bg,5.5,[]],[col,dash.length?2.2:3,dash]]){g.beginPath();for(const l of L){l.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y))}g.setLineDash(dd);g.strokeStyle=cc;g.lineWidth=wd;g.lineCap=dd.length?'butt':'round';g.lineJoin='round';g.stroke();g.setLineDash([])}}}
+  const sz=w<480?13:14,box=[],hit=(a,b,c,d)=>box.some(o=>a<o[2]&&c>o[0]&&b<o[3]&&d>o[1]);jxy=J.L.map(a=>{const[x,y]=f(a.x,a.y,a.t);return{a,x,y}});const[cx,cy]=f(TK[0],TK[1],0);
+  const want=['東京','稚内','枕崎','札幌','根室','鹿児島中央','博多','新大阪','名古屋','仙台','新青森','網走','高知','出雲市','新潟','長崎','宮崎','金沢','秋田','広島','松山','串本','釧路','高山','函館','盛岡','長野','大分','岡山','旭川'],ord=[{a:{n:'東京'},x:cx,y:cy},...jxy].sort((a,b)=>{const k=o=>o.a.n===S.js?-1:want.includes(o.a.n)?want.indexOf(o.a.n):60;return k(a)-k(b)}).filter(o=>o.a.n===S.js||want.indexOf(o.a.n)>=0&&want.indexOf(o.a.n)<(w<480?15:30));
+  for(const o of jxy){const on=o.a.n===S.js;g.beginPath();g.arc(o.x,o.y,on?6.5:o.a.mag?4:3,0,7);g.fillStyle=on?C.ink:C.bg;g.fill();g.lineWidth=on?3:1.8;g.strokeStyle=on?C.bg:C.ink;g.stroke()}
+  if(e>.5){g.globalAlpha=e*2-1;for(let k=2;k<=14;k+=2){const a=-2.3,x=p.tx+Math.cos(a)*k*p.z,y=p.ty+Math.sin(a)*k*p.z;if(x>24&&y>10){label(g,k+'時間',x,y,'center',13,C.disc,C.sub);box.push([x-24,y-9,x+24,y+9])}}g.globalAlpha=1}
+  for(const o of ord){const t=o.a.n===S.js?`${o.a.n} ${hm(o.a.t)}`:o.a.n;g.font=`700 ${sz}px ${FONT}`;const tw=g.measureText(t).width;for(const[x,y]of[[o.x+9,o.y],[o.x-9-tw,o.y],[o.x-tw/2,o.y+15],[o.x-tw/2,o.y-15]]){if(x<2||x+tw>w-2||y<9||y>h-9||hit(x-1,y-7,x+tw+1,y+7))continue;box.push([x-2,y-8,x+tw+2,y+8]);label(g,t,x,y,'left',sz,C.disc,C.ink);break}}
+  g.beginPath();g.arc(cx,cy,6.5,0,7);g.fillStyle=C.sst;g.fill();g.lineWidth=2.5;g.strokeStyle=C.bg;g.stroke()}
+function mchain(n){const par={};for(const m of MAG){const L=m.split(' ');for(let i=1;i<L.length;i++)if(!par[L[i]]||ST[L[i-1]][2]>ST[par[L[i]]][2]&&L[0]==='東京'&&L[1]!=='静岡')par[L[i]]=par[L[i]]||L[i-1]}const o=[n];let k=0;while(n!=='東京'&&k++<30){n=par[n];o.push(n)}return o}
+const tbar=(a,max)=>`<span class="tb">${a.legs.map(l=>`<i class="${l[0]}" style="width:${l[2]/max*100}%"></i>`).join('')}</span>`;
+function jlist(){const P=J.P,mx=Math.max(...J.L.map(a=>a.t));
+  const T=[...new Set([S.js,'稚内','枕崎'])].filter(n=>P[n]).slice(0,3),m3=Math.max(...T.map(n=>P[n].t));
+  $('trips').innerHTML=T.map(n=>{const a=P[n];return`<div class="trip"><h3>東京から${n}<b class="num">${a.c&&!a.c.v?'約':''}${hm(a.t)}</b></h3>${tbar(a,m3)}<p class="cmp num"><span>今の鉄道 ${hm(a.old)}</span><span>飛行機 約${hm(a.air)}（${a.via}空港）</span><b>今：${a.air<a.old?'飛行機':'鉄道'}が速い → リニア時代：${a.air<a.t?'飛行機':'鉄道'}が速い</b></p><ol>${a.legs.map(l=>`<li><span>${esc(l[1])}</span><span class="num">${l[0]==='r'&&!l[3]?'約':''}${hm(l[2])}</span></li>`).join('')}</ol></div>`}).join('');
+  $('stn').innerHTML=J.L.filter(a=>a.r===S.jr).sort((a,b)=>a.t-b.t).map(a=>`<button class="st ${a.n===S.js?'on':''}" data-n="${a.n}"><span>${a.n}${a.air<a.t?'<em title="リニア時代も飛行機の方が速い">✈</em>':''}</span>${tbar(a,mx)}<span class="num">${a.c&&!a.c.v?'約':''}${hm(a.t)}</span></button>`).join('');
+  const far=J.L.reduce((a,b)=>b.t>a.t?b:a);$('jpH').textContent=`稚内まで${hm(P.稚内.t)}、枕崎まで${hm(P.枕崎.t)}`;
+  $('jpN').textContent=`新幹線をすべてリニアに置き換え、その先は今の在来線に乗り継いだ場合の、東京からの所要時間です。この地図でいちばん時間がかかる駅は${far.n}（${far.c&&!far.c.v?'約':''}${hm(far.t)}）です。`;
+  const n0=J.L.filter(a=>a.air<a.old).length,n1=J.L.filter(a=>a.air<a.t).length;$('jbS').textContent=`地図の${J.L.length}駅のうち、飛行機の方が速い駅は、今の鉄道と比べると${n0}駅、リニア時代には${n1}駅です。`;$('jxV').textContent=S.jx+'分';$('jx').value=S.jx;$('jb').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.jb));
+  $('jwV').textContent=S.jw+'分';$('jw').value=S.jw;$('jr').innerHTML=['北海道','東北','関東','中部','近畿','中国・四国','九州'].map(r=>`<button data-v="${r}" aria-pressed="${r===S.jr}">${r}</button>`).join('');$('jpv').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.jpv))}
+function japan(){jcalc();jlist();drawJp();save()}
+function jmorph(t){cancelAnimationFrame(jraf);const a=jm,s=performance.now();if(still.matches){jm=t;return drawJp()}const f=n=>{const k=Math.min(1,Math.max(0,n-s)/1100),e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;jm=a+(t-a)*e;drawJp();if(k<1)jraf=requestAnimationFrame(f)};jraf=requestAnimationFrame(f)}
+const jnear=e=>{const b=$('jp').getBoundingClientRect();let q=null,m=18;for(const o of jxy){const d=Math.hypot(o.x-e.clientX+b.left,o.y-e.clientY+b.top);if(d<m){m=d;q=o}}return[q,b.width]};
+$('jp').onpointermove=e=>{const[q,w]=jnear(e),t=$('jptip');if(!q){t.style.visibility='hidden';return}t.textContent=`${q.a.n}　${q.a.c&&!q.a.c.v?'約':''}${hm(q.a.t)}`;t.style.visibility='visible';t.style.left=Math.max(0,Math.min(w-t.offsetWidth,q.x-t.offsetWidth/2))+'px';t.style.top=(q.y>50?q.y-t.offsetHeight-12:q.y+14)+'px'};
+$('jp').onpointerleave=()=>$('jptip').style.visibility='hidden';
+const jsel=n=>{S.js=n;S.jr=J.P[n].r;jlist();drawJp();save()};
+$('jp').onclick=e=>{const[q]=jnear(e);if(q)jsel(q.a.n)};$('stn').onclick=e=>{const b=e.target.closest('button');if(b)jsel(b.dataset.n)};
+$('jr').onclick=e=>{const b=e.target.closest('button');if(b){S.jr=b.dataset.v;jlist();save()}};$('jw').oninput=e=>{S.jw=+e.target.value;japan()};$('jx').oninput=e=>{S.jx=+e.target.value;japan()};$('jb').onclick=e=>{const b=e.target.closest('button');if(b){S.jb=b.dataset.v;jlist();drawJp();save()}};
+$('jpv').onclick=e=>{const b=e.target.closest('button');if(b){S.jpv=b.dataset.v;jlist();save();jmorph(S.jpv==='time'?1:0)}};
+$('jpramp').innerHTML=['〜1.5','〜2','〜3','〜4','〜6','〜8','8時間〜'].map((t,i)=>`<span><i style="background:var(--t${i})"></i>${t}</span>`).join('');
+addEventListener('claude:export',e=>e.detail.setRows('#stn',J.L.map(a=>({駅:a.n,地方:a.r,所要時間:(a.c&&!a.c.v?'約':'')+hm(a.t),経路:a.legs.map(l=>l[1]+' '+hm(l[2])).join(' / ')}))));
+// ── 操作 ──
+function selects(){const reg=[...new Set(CITY.map(c=>c.r))],opt=ex=>reg.map(r=>`<optgroup label="${r}">${CITY.filter(c=>c.r===r&&c.n!==ex).map(c=>`<option>${c.n}</option>`).join('')}</optgroup>`).join('');
+  $('from').innerHTML=opt();$('from').value=S.o;$('to').innerHTML=(S.pt?`<option value="pt">${esc(S.pt.n)}</option>`:'')+opt(S.o);$('to').value=S.d}
+function segs(){for(const[i,v]of[['view',S.view],['mode',S.mode],['basis',S.basis],['eff',S.eff]])$(i).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
+  $('groundV').textContent=hm(S.ground).replace('00分','');$('paxV').textContent=N(S.pax)+'人';$('borderV').textContent=N(S.border)+'km';$('borderBox').style.opacity=S.mode==='mix'?1:.4;$('border').disabled=S.mode!=='mix';$('ground').value=S.ground;$('pax').value=S.pax;$('border').value=S.border;$('sort').value=S.sort;
+  $('effN').textContent=S.eff>5?'1席1kmあたり6.8MJ。ICCTとMITの推計。':'1席1kmあたり2.7MJ。前回の地図で使った楽観的な値。';
+  const o=find(S.o).n;$('mapH').textContent=`${o}を中心にした時間世界地図`;$('tabH').textContent=`${o}からの都市別比較`;
+  $('mapN').textContent=S.view==='dist'?'中心からの長さは実際の距離、色は所要時間です。円の縁は地球の裏側にあたります。':'方角はそのままに、中心からの長さを所要時間に置き換えました。早く着く場所ほど中心に寄ります。'}
+function save(){try{localStorage.setItem('ttmap1',JSON.stringify(S))}catch(e){}}
+function refresh(){plan();segs();lanes();bouts();project();drawMap();charts();table();now=Math.min(now,R.max);tick();save()}
+function route(auto=true){if(S.d===S.o)S.d=S.o==='東京'?'ロンドン':'東京';network(find(S.o));selects();plan();camera();R.fresh=true;const go=auto&&!still.matches;refresh();playing=false;now=go?0:Math.min(R.tA,R.tB)*.999;R.fresh=true;if(go)run();else tick()}
+function run(){playing=true;R.fresh=false;last=performance.now();if(now>=R.max-1e-6)now=0;requestAnimationFrame(function f(t){if(!playing)return;now=Math.min(R.max,now+Math.max(0,t-last)/1000*Math.max(.55,R.max/13));last=t;if(now>=R.max)playing=false;tick();if(playing)requestAnimationFrame(f)})}
+$('play').onclick=()=>{if(playing){playing=false;tick()}else{if(R.fresh)now=0;run()}};
+$('time').oninput=e=>{playing=false;R.fresh=false;now=e.target.value/1000*R.max;tick()};
+$('from').onchange=e=>{S.o=e.target.value;route()};$('to').onchange=e=>{S.d=e.target.value;route()};
+$('swap').onclick=()=>{if(S.d==='pt')return;[S.o,S.d]=[S.d,S.o];route()};
+for(const i of['ground','pax','border'])$(i).oninput=e=>{S[i]=+e.target.value;refresh()};
+$('sort').onchange=e=>{S.sort=e.target.value;table();save()};
+for(const i of['view','mode','basis','eff'])$(i).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[i]=i==='eff'?+b.dataset.v:b.dataset.v;refresh();if(i==='view')morphTo(S.view==='time'?1:0)};
+$('fit').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode='mix';S.border=+b.dataset.v;refresh()};
+$('rows').onclick=e=>{const b=e.target.closest('tr')?.querySelector('button');if(b){S.d=b.dataset.c;route();$('head').scrollIntoView({behavior:still.matches?'auto':'smooth',block:'start'})}};
+{let p=null;const g=$('globe');g.onpointerdown=e=>{p=[e.clientX,e.clientY];g.setPointerCapture(e.pointerId)};g.onpointermove=e=>{if(!p)return;const s=1/(Math.min(g.clientHeight*.5,g.clientWidth*.43)*cam.zoom),a=(e.clientX-p[0])*s,b=(e.clientY-p[1])*s;p=[e.clientX,e.clientY];
+  let z=norm(mix(mix(cam.z,cam.x,1,-a),cam.y,1,b)),y=norm(mix(cam.y,z,1,-dot(cam.y,z)));cam.z=z;cam.y=y;cam.x=cross(y,z);layer=null;drawGlobe()};g.onpointerup=g.onpointercancel=()=>p=null}
+$('ramp').innerHTML=['〜3','〜4','〜6','〜8','〜10','〜12','12〜'].map((t,i)=>`<span><i style="background:var(--t${i})"></i>${t}</span>`).join('');
+function theme(){colors();layer=null;if(R){drawGlobe();drawMap();drawJp()}}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+function start(st){let s=st&&st.o?st:null;if(!s)try{s=JSON.parse(localStorage.getItem('ttmap1'))}catch(e){}if(s)Object.assign(S,s);if(!CITY.some(c=>c.n===S.o))S.o='東京';if(S.d==='pt'?!S.pt:!CITY.some(c=>c.n===S.d))S.d='ロンドン';morph=S.view==='time'?1:0;if(!ST[S.js]&&!RL.some(c=>c.n===S.js)||S.js==='東京')S.js='稚内';jm=S.jpv==='time'?1:0;colors();japan();route(false);
+  const ro=new ResizeObserver(()=>{layer=null;drawGlobe();drawMap();charts();drawJp()});ro.observe($('globe'));ro.observe($('jp'));ro.observe($('map'));document.fonts?.ready.then(()=>{drawGlobe();drawMap();drawJp()})}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body></html>

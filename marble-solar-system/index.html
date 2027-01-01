@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ビー玉太陽系</title>
+<meta name="claude:search" content="太陽をビー玉の大きさに縮めたとき、惑星とほかの恒星がどれだけ離れるかを、道に立てた旗と日本地図の円で見るシミュレーター。行き先を選ぶと、徒歩・車・電車・新幹線・飛行機・弾道ミサイル・最速の探査機が競走し、所要時間を縮めた距離と実際の距離で比べられる。黄色い明るい画面。別名: 太陽系の縮尺模型、宇宙の距離感、スケールモデル。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* 太陽の黄を大きな面で敷き、墨と海の青で受ける。暗い画面では同じ道の夜 */
+:root{color-scheme:light dark;--sun:light-dark(#ffcb2e,#241d4d);--gr:light-dark(#f6ae12,#352a69);--bg:light-dark(#fff,#14112b);--ink:light-dark(#1d1a33,#f6f1e2);--sub:light-dark(#5b566f,#b7b0d0);--line:light-dark(#d9d5e3,#3b3563);--sea:light-dark(#1f58c7,#122a63);--land:light-dark(#f4efe1,#a9b4d6);--hot:light-dark(#d43a12,#ff8a5c);--fill:light-dark(#ffcb2e,#ffcb2e);--num:"Barlow Semi Condensed","Zen Maru Gothic",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2{font-weight:900;line-height:1.25;margin:0;text-wrap:balance;word-break:auto-phrase}h2{font-size:clamp(25px,3.6vw,38px)}p{margin:0 0 1em;max-width:42em}
+.band{padding:clamp(30px,4.5vw,60px) max(4vw,16px)}.in{max-width:1200px;margin:auto}.note{font-size:14px;color:var(--sub)}
+button,select,input{font:inherit;color:inherit}button,select{min-height:44px;padding:6px 14px;border:2px solid var(--ink);border-radius:22px;background:none;cursor:pointer}select option{color:#111}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#top{background:var(--sun)}#top .hd{padding:clamp(22px,3vw,40px) max(4vw,16px) 0}h1{font-size:clamp(30px,4.9vw,52px);max-width:19em}
+#road{display:block;width:100%;height:clamp(330px,40vw,470px)}#road text{fill:var(--ink);font:700 14px var(--num)}
+#sc{background:var(--gr);padding:4px max(4vw,16px) 20px}#sc .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 40px;align-items:center}#sc label{font-weight:700}#sc output{font:700 24px/1 var(--num);margin-left:8px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}#sc p{margin:0}
+@media(max-width:700px){#sc .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header id="top"><div class="hd"><div class="in"><h1 id="ttl">太陽がビー玉なら、海王星は55 m先、隣の恒星は491 km先</h1></div></div>
+<svg id="road" role="img" aria-label="ビー玉の太陽から、惑星の位置に旗を立てた道"></svg></header>
+<div id="sc"><div class="in"><div><label for="mm">ビー玉の直径</label><output id="omm"></output><input type="range" id="mm" min="10" max="30" step="1" value="17"></div><p id="sct"></p></div></div>
+
+<style>
+#dst{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 14px}#dst button{min-height:44px;padding:4px 13px;font-size:15px;border-width:1.5px}
+#dl{font-size:clamp(17px,2vw,20px);font-weight:700;margin:18px 0 6px;max-width:none}#dl b{font:700 1.5em/1 var(--num);color:var(--hot)}
+.ln{display:grid;grid-template-columns:10.5em minmax(0,1fr) 8.6em;gap:14px;align-items:center;min-height:56px;border-bottom:1px solid var(--line)}.ln>span:first-child{line-height:1.3;font-weight:700}.ln small{display:block;font:500 14px/1.3 var(--num);color:var(--sub)}
+.tr{position:relative;height:42px;margin-right:46px}.tr::before{content:"";position:absolute;inset:auto -46px 5px 0;height:4px;border-radius:2px;background:var(--line)}.tr i{position:absolute;left:0;bottom:5px;height:4px;border-radius:2px;background:var(--fill);width:0}.tr svg{position:absolute;bottom:8px;left:0;width:46px;height:30px;fill:var(--ink);overflow:visible}
+.ln output{text-align:right;font:700 21px/1.2 var(--num);opacity:.55}.ln.ok output{opacity:1}.ln output small{font-size:14px}
+#clk{font:700 clamp(24px,3vw,34px)/1 var(--num);min-width:7.5em;text-align:right}#ctl{margin:16px 0 4px}#pg{flex:1 1 180px;accent-color:var(--hot)}
+@media(max-width:620px){.ln{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:8px 0 4px}.tr{grid-column:1/-1;order:3}#clk{min-width:0;margin-left:auto}}
+</style>
+<section class="band" id="race"><div class="in"><h2>行き先を選んで競走させる</h2><div id="dst"></div>
+<div class="row"><button data-m="s" class="md">縮めた距離を走る</button><button data-m="r" class="md">実際の距離を走る</button></div>
+<p id="dl"></p><div id="lanes"></div>
+<div class="row" id="ctl"><button id="go">もう一度走らせる</button><input type="range" id="pg" min="0" max="1" step="0.001" value="1" aria-label="経過時間"><span id="clk"></span></div>
+<p class="note">時計は後半ほど速く進みます。速い乗り物は一瞬、徒歩は最後に着きます。休憩、加速、停車、道のりの曲がりは入れていません。</p></div></section>
+
+<style>
+#mp{background:var(--sea);color:#fff;padding-bottom:0;--ink:#fff;--bg:#1d1a33;--sub:#d3def7}#mp select option{color:#111}#cv{display:block;width:100%;height:min(82vh,720px,125vw);margin-top:16px}
+#far{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px 30px;padding-block:26px 40px}#far h3{margin:0;font-size:16px}#far b{display:block;font:700 clamp(24px,2.8vw,32px)/1.3 var(--num);color:#ffd95a}#far p{margin:0;font-size:15px}
+</style>
+<section class="band" id="mp"><div class="in"><div class="row" style="justify-content:space-between"><h2 id="mh"></h2><label>ビー玉を置く場所 <select id="ct"></select></label></div><p id="mt" style="margin-top:10px"></p></div>
+<canvas id="cv" role="img" aria-label="ビー玉を置いた町を中心に、恒星までの距離を円で示した地図"></canvas>
+<div class="in" id="far"></div></section>
+
+<style>
+.scroll{overflow-x:auto;margin-top:16px}table{border-collapse:collapse;width:100%;min-width:900px;font:600 16px/1.35 var(--num)}th,td{padding:9px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left;font-family:"Zen Maru Gothic",sans-serif;font-weight:700}thead th{vertical-align:bottom;font-size:14px}tr.br td{border-top:3px solid var(--ink)}tr.on td{background:light-dark(#fff0bd,#3a3168)}
+</style>
+<section class="band"><div class="in"><h2>所要時間の一覧</h2><div class="row" style="margin-top:14px"><button data-m="s" class="md">縮めた距離</button><button data-m="r" class="md">実際の距離</button><span style="width:10px"></span><button id="uh" aria-pressed="false">すべて「時間」で表示</button></div>
+<div class="scroll" tabindex="0"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+<p class="note" style="margin-top:20px">距離はすべて太陽からの距離で、惑星は軌道の平均半径です。乗り物の速さは、徒歩が時速4.8 km（不動産表示の分速80 m）、車が高速道路の時速100 km、電車が在来線の最高時速130 km、新幹線が東北新幹線の最高時速320 km、飛行機がジェット旅客機の時速900 kmとしています。弾道ミサイルは<a href="https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104466/minuteman-iii/" style="color:inherit">ミニットマンIII</a>の燃焼終了時、最速の人工衛星は太陽を回る<a href="https://www.guinnessworldrecords.com/world-records/66135-fastest-spacecraft-speed" style="color:inherit">パーカー・ソーラー・プローブ</a>の最高記録です。どちらも一瞬の最高速度なので、実際にこの速さを保って進むことはできません。</p>
+<p class="note">ベテルギウスの距離は約550光年としましたが、測定によって100光年以上の幅があります。ボイジャー1号の位置は約170天文単位としています。地図は Natural Earth です。</p></div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),AU=1.495978707e8,LY=9.4607e12,SUN=1.3914e6; // km
+const D=[['水星',.387*AU,4879],['金星',.723*AU,12104],['地球',AU,12742],['火星',1.524*AU,6779],['木星',5.203*AU,139820],['土星',9.537*AU,116460],['天王星',19.19*AU,50724],['海王星',30.07*AU,49244],['ボイジャー1号',170*AU],['プロキシマ・ケンタウリ',4.2465*LY],['アルファ・ケンタウリ',4.36*LY],['バーナード星',5.96*LY],['シリウス',8.6*LY],['エリダヌス座イプシロン',10.47*LY],['プロキオン',11.4*LY],['ベガ',25*LY],['ベテルギウス',550*LY]];
+const V=[['徒歩',4.8],['車',100],['電車',130],['新幹線',320],['飛行機',900],['弾道ミサイル',24000],['最速の人工衛星',692000]];
+const w=(x,y=26)=>`<circle cx="${x}" cy="${y}" r="4"/>`;
+const IC=['<circle cx="24" cy="4" r="4"/><path d="M21 9h6l2 9 5 3-1.5 2.5L27 20l-1-3-1 4 5 9h-4l-5-7-4 7h-4l6-11 1-6-3 2-1 5h-3l1-7z"/>',
+'<path d="M2 24v-7q0-2 3-3l6-1 6-7q1-1 3-1h11q2 0 3 1l5 7 4 1q3 1 3 4v6zM19 8l-4 5h9V8zm8 0v5h8l-4-5z" fill-rule="evenodd"/>'+w(12)+w(35),
+'<path d="M1 4h40q4 0 4 4v15q0 2-2 2H1zM5 8v7h7V8zm11 0v7h7V8zm11 0v7h7V8zm11 0v7h4V8z" fill-rule="evenodd"/>'+w(9,27).replace('"4"','"3"')+w(18,27).replace('"4"','"3"')+w(36,27).replace('"4"','"3"'),
+'<path d="M0 6h20q14 0 26 15 1 5-4 5H0zM3 11v5h5v-5zm8 0v5h5v-5zm16-.5 7 5.500h-7z" fill-rule="evenodd"/>',
+'<path d="M2 15 0 5h4l6 7h10L13 0h5l12 12h9q7 1 7 4t-7 3h-9L18 30h-5l7-11H8z"/>',
+'<path d="M0 8l8 2h24q9 2 14 5.500-5 3.500-14 5.500H8l-8 2 3-7.500z"/>','<path d="M16 9h12v13H16zM0 11h14v9H0zm30 0h16v9H30zM19 5h6v3h-6zM21 22h2l4 7H17z"/>'];
+const st={mm:17,d:9,m:'s',c:0,h:false,u:1};
+const CT=[['東京駅',139.767,35.681],['大阪駅',135.495,34.702],['名古屋駅',136.882,35.171],['札幌駅',141.351,43.069],['仙台駅',140.882,38.26],['博多駅',130.42,33.59],['那覇',127.681,26.212]];
+/* 表記 */
+const n=(x,s=3)=>{if(x===0)return'0';const e=Math.floor(Math.log10(x)+1e-9);if(x>=1e4){const u=['','万','億','兆','京'],i=Math.min(4,Math.floor(e/4));return n(x/1e4**i,s)+u[i]}return(+x.toPrecision(Math.max(s,Math.min(4,e+1)))).toLocaleString('ja-JP',{maximumFractionDigits:Math.min(12,Math.max(0,s-1-e))})};
+const len=k=>k<1e-5?n(k*1e6)+' mm':k<1e-3?n(k*1e5)+' cm':k<1?n(k*1e3)+' m':n(k)+' km';
+const hrs=h=>(h<1e-4?h.toExponential(1).replace(/e-(\d+)/,(_,e)=>'×10⁻'+[...e].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')):n(h))+'時間';
+const tim=h=>{const s=h*3600;return s<1e-3?n(s*1e6,2)+'マイクロ秒':s<1?n(s*1e3,2)+'ミリ秒':s<100?n(s)+'秒':s<5940?n(s/60,2)+'分':h<100?n(h,3)+'時間':h<8766?n(h/24,3)+'日':n(h/8766,3)+'年'};
+const k=()=>st.mm*1e-6/SUN,dist=i=>D[i][1]*(st.m==='s'?k():1),T=(i,j)=>dist(i)/V[j][1];
+/* 道 */
+function road(){const s=$('road'),W=s.clientWidth,H=s.clientHeight,ph=W<620,f=Math.min(W,980)*(ph?1:.78),hz=H*.42,cx=ph?W*.5:W*.43,hc=1.5,z0=ph?4.2:5,th=(ph?26:33)*Math.PI/180,q=k()*1e3,P=(m,y=0)=>{const z=z0+m*Math.cos(th),x=-.75+m*Math.sin(th);return[cx+f*x/z,hz+f*(hc-y)/z,f/z]};
+let o=`<rect x="0" y="${hz}" width="${W}" height="${H-hz}" fill="var(--gr)"/>`;const far=Math.max(70,D[7][1]*q*1.15),L=[],R=[];for(let i=0;i<=60;i++){const m=-1.5+(far+1.5)*(i/60)**3,z=z0+m*Math.cos(th),x=-.75+m*Math.sin(th),y=hz+f*hc/z;L.push([cx+f*(x-.42)/z,y]);R.unshift([cx+f*(x+.42)/z,y])}
+o+=`<path d="M${L.concat(R).map(p=>p.map(v=>v.toFixed(1)).join(' ')).join('L')}Z" fill="light-dark(#fff2c4,#6a5bb0)"/>`;
+const N=8,rows=[0,1,2,3,0,1,2,3];const col=['#8d7f78','#c98a3a','#1f7fd1','#c2452a','#b0703f','#a98a3c','#3f9ea6','#2a49b8'];
+const [mx,my,mp]=P(D[4][1]*q+.9);const hh=1.7*mp;o+=`<g transform="translate(${mx+ (ph?15:26)} ${my-hh}) scale(${hh/100})" fill="var(--ink)"><circle cx="0" cy="9" r="9"/><path d="M-13 22q13-6 26 0l5 34-7 1-4-22v65H1V62h-2v38h-6V35l-4 22-7-1z"/></g>`;
+for(let i=7;i>=0;i--){const m=D[i][1]*q,[x,y,p]=P(m),t=P(m,.95)[1],ty=Math.min(t,hz-6)-14-rows[i]*31,fl=Math.max(7,.34*p);
+const nm=D[i][0],ds=len(m/1e3);o+=`<path d="M${x} ${y}V${ty+6}" stroke="var(--ink)" stroke-width="${Math.max(1.3,.022*p)}"/><path d="M${x} ${t}h${fl}l${-fl*.25} ${fl*.3} ${fl*.25} ${fl*.3}h${-fl}z" fill="${col[i]}"/><ellipse cx="${x}" cy="${y}" rx="${Math.max(2,.05*p)}" ry="${Math.max(1,.02*p)}" fill="var(--ink)"/><text x="${x+4}" y="${ty-14}" text-anchor="end">${nm}</text><text x="${x+4}" y="${ty+1}" text-anchor="end" style="font-size:${ph?14:16}px">${ds}</text>`}
+const [sx,sy]=P(0),r=(ph?.17:.105)*Math.min(W,1100),bx=Math.max(r+14,sx-r*(ph?.5:1.25)),by=H-r-22;
+o+=`<defs><radialGradient id="g1" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="#fff7d0"/><stop offset=".35" stop-color="#ff9d2e"/><stop offset=".78" stop-color="#e24a10"/><stop offset="1" stop-color="#8c1f06"/></radialGradient><clipPath id="c1"><circle cx="${bx}" cy="${by}" r="${r}"/></clipPath></defs><ellipse cx="${bx+r*.35}" cy="${by+r*.95}" rx="${r*1.15}" ry="${r*.17}" fill="#0003"/><circle cx="${bx}" cy="${by}" r="${r}" fill="url(#g1)"/><g clip-path="url(#c1)" fill="none" stroke-linecap="round"><path d="M${bx-r} ${by+r*.5}C${bx-r*.2} ${by-r*.5} ${bx+r*.1} ${by+r*.9} ${bx+r} ${by-r*.4}" stroke="#ffe27a" stroke-width="${r*.26}" opacity=".85"/><path d="M${bx-r} ${by+r*.75}C${bx-r*.1} ${by-r*.1} ${bx+r*.2} ${by+r*1.1} ${bx+r} ${by-r*.05}" stroke="#fff" stroke-width="${r*.09}" opacity=".8"/></g><ellipse cx="${bx-r*.36}" cy="${by-r*.48}" rx="${r*.26}" ry="${r*.15}" fill="#fff" opacity=".85" transform="rotate(-32 ${bx-r*.36} ${by-r*.48})"/><text x="${ph?bx+r+10:Math.max(bx+r+10,W*.42)}" y="${H-34}" style="font-size:17px">太陽（直径${st.mm} mm）</text><text x="${ph?bx+r+10:Math.max(bx+r+10,W*.42)}" y="${H-16}">ビー玉だけ拡大して描いています</text>`;
+s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=o}
+/* 競走 */
+const clock=()=>{const a=T(st.d,6)*.05,b=T(st.d,0);return a*(b/a)**st.u};
+function lanes(){const i=st.d;$('lanes').innerHTML=V.map((v,j)=>`<div class="ln"><span>${v[0]}<small>時速${v[1].toLocaleString()} km</small></span><div class="tr"><i></i><svg viewBox="0 0 46 30" aria-hidden="true">${IC[j]}</svg></div><output>${tim(T(i,j))}${/時間$/.test(tim(T(i,j)))?'':`<small>${hrs(T(i,j))}</small>`}</output></div>`).join('');
+$('dl').innerHTML=`${st.m==='s'?'縮めた':'実際の'}太陽から${D[i][0]}まで <b>${len(dist(i))}</b>`;run()}
+function run(){const t=clock();[...$('lanes').children].forEach((e,j)=>{const p=Math.min(1,t/T(st.d,j)*(1+1e-9));e.classList.toggle('ok',p>=1);e.querySelector('i').style.width=e.querySelector('svg').style.left=p*100+'%'});$('clk').textContent=tim(t);$('pg').value=st.u}
+let raf=0,t0=0;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function play(){cancelAnimationFrame(raf);if(calm){st.u=1;run();return}t0=0;const step=t=>{t0||(t0=t);st.u=Math.min(1,(t-t0)/13000);run();if(st.u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+/* 地図 */
+const geo={land:[],pref:[],pl:[]};const rad=Math.PI/180,RE=6371;
+const dec=a=>a.map(r=>{let x=0,y=0;const p=[];for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];p.push([x/1e3,y/1e3])}return p});
+const gd=(a,b)=>{const h=Math.sin((b[1]-a[1])*rad/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin((b[0]-a[0])*rad/2)**2;return 2*RE*Math.asin(Math.sqrt(h))};
+function map(){const c=$('cv'),d=Math.min(2,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(!W)return;c.width=W*d;c.height=H*d;const g=c.getContext('2d');g.scale(d,d);const css=v=>{g.fillStyle='#000';const e=document.createElement('i');e.style.color=`var(${v})`;c.parentNode.append(e);const r=getComputedStyle(e).color;e.remove();return r},C=CT[st.c].slice(1),ph=W<620;
+const S=[9,11,12,13].map(i=>[D[i][0],D[i][1]*k()]),R=S[3][1]*1.06,cx=W/2,cy=H/2,sc=Math.min(Math.max(W,H)/2/R,Math.min(W,H)/2/(S[1][1]*1.12)),s0=Math.sin(C[1]*rad),c0=Math.cos(C[1]*rad);
+const P=(lo,la)=>{const p=la*rad,l=(lo-C[0])*rad,cc=s0*Math.sin(p)+c0*Math.cos(p)*Math.cos(l),x=Math.cos(p)*Math.sin(l),y=c0*Math.sin(p)-s0*Math.cos(p)*Math.cos(l),q=Math.hypot(x,y),a=Math.atan2(q,cc),f=q<1e-9?0:a/q*RE*sc;return[cx+x*f,cy-y*f]};
+const path=(A,z)=>{g.beginPath();for(const p of A){p.forEach((q,i)=>{const v=P(q[0],q[1]);i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1])});z&&g.closePath()}};
+g.fillStyle=css('--sea');g.fillRect(0,0,W,H);path(geo.land,1);g.fillStyle=css('--land');g.fill();path(geo.pref);g.strokeStyle='rgba(40,40,90,.28)';g.lineWidth=.8;g.stroke();
+const F='"Zen Maru Gothic",sans-serif',box=[],hit=(a,b,e,f)=>box.some(q=>a<q[2]&&e>q[0]&&b<q[3]&&f>q[1]);
+S.forEach((s,i)=>{g.beginPath();g.arc(cx,cy,s[1]*sc,0,7);g.strokeStyle=i?'#ff9b2e':'#ff4a1c';g.lineWidth=i?2.5:5;g.stroke()});
+const lab=(t,x,y,b,f)=>{g.font=`700 ${ph?13:15}px ${F}`;const w=g.measureText(t).width+16;x=Math.min(W-w-6,Math.max(6,x-w/2));if(y<16||y>H-16||hit(x,y-14,x+w,y+14))return false;box.push([x,y-14,x+w,y+14]);g.fillStyle=b;g.beginPath();g.roundRect?g.roundRect(x,y-14,w,28,14):g.rect(x,y-14,w,28);g.fill();g.fillStyle=f;g.textBaseline='middle';g.fillText(t,x+8,y+1);return true};
+lab(CT[st.c][0]+'に太陽',cx,cy-24,'#ffcb2e','#1d1a33');g.beginPath();g.arc(cx,cy,6,0,7);g.fillStyle='#ff4a1c';g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke();
+S.forEach((s,i)=>{for(const a of [-70+i*14,60,115,-110,20,160,-150,-30,90]){const x=cx+Math.cos(a*rad)*s[1]*sc,y=cy+Math.sin(a*rad)*s[1]*sc;if(x>40&&x<W-40&&lab(s[0]+' '+len(s[1]),x,y,i?'#1d1a33':'#d43a12','#fff'))break}});
+g.font=`700 13px ${F}`;let m=0;for(const p of geo.pl){if(m>(ph?16:34))break;const[x,y]=P(p[1],p[2]);if(x<4||x>W-10||y<8||y>H-8)continue;const w=g.measureText(p[0]).width;let X=x+6;if(X+w>W-4||hit(X-2,y-8,X+w+2,y+8))X=x-6-w;if(X<4||hit(X-2,y-8,X+w+2,y+8))continue;box.push([X-2,y-8,X+w+2,y+8]);m++;g.beginPath();g.arc(x,y,2.4,0,7);g.fillStyle='#1d1a33';g.fill();g.lineWidth=3.5;g.strokeStyle='rgba(255,255,255,.88)';g.strokeText(p[0],X,y);g.fillText(p[0],X,y)}
+const near=geo.pl.map(p=>[p,Math.abs(gd(C,[p[1],p[2]])-S[0][1])]).filter(q=>q[1]<25).sort((a,b)=>b[0][3]-a[0][3]).slice(0,3).map(q=>q[0][0]);
+$('mh').textContent=`${CT[st.c][0]}に太陽を置くと、隣の恒星は${near[0]?near[0]+'あたり':len(S[0][1])+'先'}`;$('mt').textContent=`いちばん近いプロキシマ・ケンタウリまで${len(S[0][1])}。${near.length>1?`円の近くにある町は${near.join('、')}です。`:''}惑星がすべて入る範囲は、中心の点よりはるかに小さい半径${len(D[7][1]*k())}です。`}
+function far(){const A=[['ベガ（織姫星）','25光年',25*LY,x=>`東京〜マニラ（約3,000 km）の${n(x/3000,2)}倍`],['ベテルギウス','約550光年',550*LY,x=>`地球の${n(x/40075,2)}周分`],['天の川銀河の中心','約2万7,000光年',2.7e4*LY,x=>`月までの距離の${n(x/384400,2)}倍`],['アンドロメダ銀河','約250万光年',2.5e6*LY,x=>`実際の地球〜太陽の${n(x/AU,2)}倍`]];$('far').innerHTML=A.map(a=>`<div><h3>${a[0]}</h3><b>${len(a[2]*k())}</b><p>${a[3](a[2]*k())}<br>実際は${a[1]}</p></div>`).join('')}
+function table(){$('th').innerHTML='<tr><th>行き先</th><th>距離</th>'+V.map(v=>`<th>${v[0]}</th>`).join('')+'</tr>';$('tb').innerHTML=D.map((x,i)=>`<tr class="${i===9?'br ':''}${i===st.d?'on':''}"><td>${x[0]}</td><td>${len(dist(i))}</td>${V.map((v,j)=>`<td>${st.h?hrs(T(i,j)):tim(T(i,j))}</td>`).join('')}</tr>`).join('')}
+function ui(){$('mm').value=st.mm;$('omm').textContent=st.mm+' mm';$('ttl').textContent=`太陽がビー玉なら、海王星は${len(D[7][1]*k())}先、隣の恒星は${len(D[9][1]*k())}先`;
+$('sct').innerHTML=`縮尺は約${n(1/k(),2)}分の1。地球は直径${n(D[2][2]*k()*1e6,2)} mmの砂粒、木星は${n(D[4][2]*k()*1e6,2)} mmの粒になります。光の速さも秒速${n(299792.458*k()*1e6,2)} mmまで縮むので、太陽から地球までは模型の中でも8分19秒かかります。`;
+$('dst').innerHTML=D.map((x,i)=>`<button data-i="${i}" aria-pressed="${i===st.d}">${x[0]}</button>`).join('');document.querySelectorAll('.md').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.m));$('uh').setAttribute('aria-pressed',st.h);
+$('ct').innerHTML=CT.map((c,i)=>`<option value="${i}"${i===st.c?' selected':''}>${c[0]}</option>`).join('')}
+const all=()=>{ui();road();lanes();table();far();map()};
+$('mm').addEventListener('input',e=>{st.mm=+e.target.value;all()});$('dst').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.d=+b.dataset.i;ui();lanes();table();play();$('dst').children[st.d].focus()}});
+document.querySelectorAll('.md').forEach(b=>b.onclick=()=>{st.m=b.dataset.m;ui();lanes();table();if(b.closest('#race'))play()});$('uh').onclick=()=>{st.h=!st.h;ui();table()};
+$('ct').addEventListener('change',e=>{st.c=+e.target.value;map()});$('go').onclick=play;$('pg').addEventListener('input',e=>{cancelAnimationFrame(raf);st.u=+e.target.value;run()});
+const ro=new ResizeObserver(()=>{road();map()});ro.observe($('road'));ro.observe($('cv'));const mo=new MutationObserver(map);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',map);
+const go=d=>{Object.assign(st,d&&d.st||{});all();let seen=false;const io=new IntersectionObserver(e=>{if(e[0].isIntersecting&&!seen){seen=true;play();io.disconnect()}},{threshold:.3});io.observe($('lanes'));
+for(const[f,q]of[['land',dec],['pref',dec],['places',x=>x]])fetch(f+'.json').then(r=>r.json()).then(j=>{geo[f==='places'?'pl':f]=q(j);map()}).catch(e=>console.warn(f,e))};
+const hot=window.claude&&window.claude.hot;hot&&hot.snapshot&&hot.snapshot(()=>({st}));hot&&hot.ready?hot.ready(go):go((hot&&hot.data)||{});document.fonts&&document.fonts.ready.then(()=>map());
+window.__st=st;window.__T=T;window.__run=u=>{cancelAnimationFrame(raf);st.u=u;run()};
+}
+</script></body></html>

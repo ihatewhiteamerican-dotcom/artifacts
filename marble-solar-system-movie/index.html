@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ビー玉太陽系の動画</title>
+<meta name="claude:search" content="太陽をビー玉にした太陽系を、4通りの短い動画で見るプレイヤー。校庭を歩く、東京駅から日本地図へ引いていく、縮めた距離の競走、実際の距離の競走を選んで再生する。黄色い明るい画面。別名: 太陽系の縮尺の動画集、宇宙の距離感ムービー。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* 太陽の黄を全面に敷き、画面と選択中だけ墨色 */
+:root{color-scheme:light dark;--bg:light-dark(#ffcb2e,#241d4d);--ink:light-dark(#1d1a33,#fff6dc);--card:light-dark(#fff2c4,#352a69);--on:light-dark(#fff,#1d1a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif}
+main{max-width:1180px;margin:auto;padding:clamp(18px,3vw,36px) max(3vw,16px) 40px}h1{font-size:clamp(27px,3.8vw,42px);font-weight:900;line-height:1.2;margin:0 0 16px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#1d1a33;border-radius:14px}
+#cp{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin:12px 0 18px}#cp p{margin:0;font-size:17px;flex:1 1 320px}#cp b{font-weight:900;font-size:20px;display:block}
+label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-weight:700}input{width:20px;height:20px;accent-color:var(--ink)}
+#ls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}#ls button{font:inherit;color:inherit;text-align:left;padding:0 0 12px;border:3px solid transparent;border-radius:14px;background:var(--card);cursor:pointer;overflow:hidden;display:flex;flex-direction:column}
+#ls img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}#ls span{padding:10px 12px 0;font-weight:700;line-height:1.35}#ls small{padding:2px 12px 0;font-size:14px}
+#ls button[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink)}:focus-visible{outline:3px solid #ff4a1c;outline-offset:3px}
+@media(max-width:760px){#ls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main>
+<h1>太陽がビー玉だったら</h1>
+<video id="v" controls playsinline preload="metadata" poster="walk.jpg" src="walk.mp4"></video>
+<div id="cp"><p id="d" aria-live="polite"></p><label><input type="checkbox" id="nx" checked>続けて次を再生</label></div>
+<div id="ls"></div>
+</main><script>
+{
+const $=i=>document.getElementById(i),L=[['walk','校庭を歩く','24秒','ビー玉の横から歩きだし、水星から海王星まで55 mの道をたどります。'],['zoom','日本地図へ引いていく','25秒','東京駅の真上から離れていき、491 km先の隣の恒星が見えるまで引きます。'],['race','縮めた距離で競走','22秒','徒歩から最速の探査機まで、7つの乗り物が491 km先をめざします。'],['real','実際の距離で競走','22秒','同じ7つが、本当の距離の約40兆 kmを走ります。時計の単位は年です。']];
+let c=0;const v=$('v');
+const show=()=>{$('ls').innerHTML=L.map((x,i)=>`<button data-i="${i}" aria-pressed="${i===c}"><img src="${x[0]}.jpg" alt=""><span>${x[1]}</span><small>${x[2]}</small></button>`).join('');$('d').innerHTML=`<b>${L[c][1]}</b>${L[c][3]}`};
+const go=i=>{c=i;v.poster=L[i][0]+'.jpg';v.src=L[i][0]+'.mp4';show();const p=v.play();p&&p.catch(()=>{})};
+$('ls').addEventListener('click',e=>{const b=e.target.closest('button');if(b){go(+b.dataset.i);$('ls').children[c].focus({preventScroll:true});v.scrollIntoView({block:'nearest'})}});
+v.addEventListener('ended',()=>{if($('nx').checked&&c<L.length-1)go(c+1)});show();
+}
+</script></body></html>

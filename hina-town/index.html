@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>陽菜の町 2026–2100</title>
+<meta name="claude:search" content="2026年に8歳の女の子が82歳で2100年を迎えるまでを、同じ町と同じ家の定点観測で描く約2分半の短編アニメーション。年代を押すとその場面に飛べる。各場面の根拠と確度、前提の説明つき。未来年表、シンギュラリティ、日本の風景と家族の変化。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6f1,#1b1427);--ink:light-dark(#2c2140,#f6eef2);--sub:light-dark(#66587a,#c3b5cb);--card:light-dark(#ffffff,#281e38);--plum:#33284a;--sun:#ffd9a0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.75 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip}
+header{background:var(--plum);color:#fff;padding:22px 16px 26px}
+.in{max-width:1180px;margin:auto}
+h1{font-weight:900;font-size:clamp(30px,5vw,48px);line-height:1.1;margin:0}
+header p{margin:8px 0 16px;color:#e9dcec}
+video{display:block;width:100%;aspect-ratio:16/9;background:#1c1424;border-radius:10px}
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:12px}
+nav button{font-family:inherit;font-weight:900;font-size:18px;line-height:1;color:#fff;background:#51436e;border:0;border-radius:8px;min-height:46px;cursor:pointer}
+nav button[aria-current=true]{background:var(--sun);color:#33284a}
+button:focus-visible,video:focus-visible{outline:3px solid #ff9d7a;outline-offset:2px}
+main{padding:34px 16px 60px}
+h2{font-weight:900;font-size:28px;line-height:1.25;margin:0 0 16px}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:46px}
+article{background:var(--card);border-radius:12px;overflow:hidden}
+.shot{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
+.shot img{display:block;width:100%;aspect-ratio:1920/910;object-fit:cover}
+.bar{color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:8px 16px}
+.bar b{font-size:30px;font-weight:900;line-height:1.2}.bar span{font-weight:700}.bar i{font-style:normal;margin-left:auto;font-size:14px;font-weight:700}
+article p{margin:0;padding:12px 16px 16px}
+article small{display:block;font-size:14px;line-height:1.65;color:var(--sub);margin-top:6px}
+#notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
+#notes h3{font-size:18px;font-weight:900;margin:0 0 4px}#notes p{margin:0}
+.src{margin-top:34px;font-size:14px;color:var(--sub)}.src a{color:inherit}
+@media(max-width:700px){#list,#notes{grid-template-columns:minmax(0,1fr)}nav{grid-template-columns:repeat(4,minmax(0,1fr))}header{padding-inline:0}header h1,header p,nav{margin-inline:16px}video{border-radius:0}}
+</style></head><body>
+<header><div class="in"><h1>陽菜の町 2026–2100</h1><p>いま8歳の女の子が82歳になるまで、同じ町と同じ家を見つづける2分半のアニメーション。音が出ます。</p>
+<video id="v" controls playsinline preload="metadata" poster="poster.jpg" src="hina.mp4"></video>
+<nav id="nav" aria-label="年代へ移動"></nav></div></header>
+<main><div class="in"><h2>8つの場面と、その根拠</h2><div id="list"></div>
+<h2>割り引いて見てほしいところ</h2><div id="notes">
+<div><h3>この一家は「平均」ではない</h3><p>夫婦と子の世帯は2020年で25.2%、2050年の推計は21.5%。いちばん多いのは一人暮らしで、2050年には44.3%になる見込みです。変化を見比べやすいよう、あえて一つの家族を追いました。</p></div>
+<div><h3>長生きは、年代記の想定に寄せた</h3><p>2085年に父99歳・母97歳が元気なのは、年代記の中位シナリオによるもの。公的推計では、2070年の平均寿命は男性85.89歳、女性91.94歳です。</p></div>
+<div><h3>人口は、推計がある数字を使った</h3><p>社人研の出生中位・死亡中位推計です。2085年の約7,500万人だけは、2070年と2100年の間を直線で補った目安です。</p></div>
+<div><h3>気候は、2℃上昇に近い穏やかな想定</h3><p>21世紀末の年降雪量は、2℃上昇シナリオで約3割減、4℃上昇なら約6割減。後の年代ほど富士山の雪を減らしています。4℃なら、同じ時期に満開の桜が見られるとは限りません。</p></div>
+</div>
+<p class="src">出典：<a href="https://www.mhlw.go.jp/content/12601000/001091139.pdf">日本の将来推計人口（令和5年推計）</a>、<a href="https://www.mhlw.go.jp/content/12601000/001091141.pdf">同・推計の要点</a>、<a href="https://www.cas.go.jp/jp/seisaku/jinko_senryaku/contents/20261028/01_ref01.pdf">人口動態の参考資料（2100年人口）</a>、<a href="https://www.mhlw.go.jp/content/12600000/001334405.pdf">世帯数の将来推計</a>、<a href="https://www.nri.com/jp/news/newsrelease/lst/2024/cc/0613_1">野村総合研究所の空き家予測</a>、<a href="https://www.data.jma.go.jp/cpdinfo/ccj/2025/pdf/cc2025_gaiyo.pdf">日本の気候変動2025</a>。そのほかの未来描写は「特異点年代記 2025–2100」の中位シナリオと、物語としての創作です。</p>
+</div></main>
+<script>{
+const D=[
+[2026,'春','8歳','実績','#33284a','電線と、小さな店と、満開の桜。祖母とは画面ごしに夕ごはんを食べ、父は食卓でも仕事をしている。','いまの日本でよく見る風景。人口は1億2,266万人。'],
+[2030,'夏','12歳','中〜高','#0f3f6b','屋根に太陽光、空に配送ドローン。宿題はAI家庭教師が見るのに、弟の蒼は姉に聞きにくる。','一人暮らしの世帯は41.6%の推計。AI家庭教師と太陽光は年代記の「高」、配送ドローンは演出。'],
+[2036,'秋','18歳','中','#5a2f1c','車から運転席が消え、となりは空き家に。家事ロボットが届いた日、週4日勤務の父も家にいる。','空き家率は2023年の13.8%から2043年に約25%へ上がる予測。自動運転、ロボット、週4日制は年代記の2034〜38年。'],
+[2045,'冬・元日','27歳','低','#141c3a','「特異点の年」と言われた元日にも、除夜の鐘は鳴る。弟は月面基地から、1.3秒おくれで新年のあいさつ。','月まで光で約1.3秒かかるため。月面基地の常時運用は年代記の2038年。'],
+[2055,'春','37歳','思弁','#1f5a52','空き家のあとは畑と林に。息子の湊と桜の苗を植える。99歳の祖母もそろい、四世代で食卓を囲む。','人口は1億51万人。翌2056年に1億人を割る推計。働くことが選択制になるのは年代記の2050年。'],
+[2070,'夏・お盆','52歳','思弁','#2c1a4d','亡くなった祖母のデジタル人格が、お盆の食卓に「同席」する。父は話しかけ、母は黙ってお茶をつぐ。','人口は8,700万人で、2026年の約7割。デジタル人格の同席は年代記の2065年。'],
+[2085,'秋・月見','67歳','思弁','#0b2a38','軌道上の工場が星より明るい。月見に集まるのは、血縁も友人もロボットもいる「選んだ家族」。','軌道上産業は年代記の2080年、家族の多様化は2055年。'],
+[2100,'春','82歳','思弁','#7a2f4a','あの日に植えた桜が満開に。孫の背が、8歳だった自分のしるしに並ぶ。','人口は6,278万人で、2026年のほぼ半分。']];
+const v=document.getElementById('v'),nav=document.getElementById('nav'),T=i=>6.5+16*i;
+nav.innerHTML=D.map((d,i)=>`<button id="y${d[0]}" data-i="${i}">${d[0]}</button>`).join('');
+document.getElementById('list').innerHTML=D.map((d,i)=>`<article><button class="shot" data-i="${i}" aria-label="${d[0]}年の場面を再生"><img src="s${d[0]}.jpg" alt="${d[0]}年の居間" loading="lazy"></button><div class="bar" style="background:${d[4]}"><b>${d[0]}</b><span>${d[1]}</span><span>陽菜 ${d[2]}</span><i>確度 ${d[3]}</i></div><p>${d[5]}<small>${d[6]}</small></p></article>`).join('');
+document.body.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;v.currentTime=T(+b.dataset.i)+.05;v.play().catch(()=>{});if(b.className=='shot')v.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+const mark=()=>{const k=Math.min(7,Math.floor((v.currentTime-6.5)/16));[...nav.children].forEach((b,i)=>b.setAttribute('aria-current',i==k))};
+v.addEventListener('timeupdate',mark);v.addEventListener('seeked',mark);
+}</script></body></html>
